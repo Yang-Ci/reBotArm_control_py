@@ -58,7 +58,13 @@ def _resolve_urdf(urdf_path: str | None = None) -> Tuple[str, List[str]]:
 
 def load_robot_model(urdf_path: str | None = None) -> pin.Model:
     path, _ = _resolve_urdf(urdf_path)
-    return pin.buildModelFromUrdf(path)
+    model = pin.buildModelFromUrdf(path)
+    # The RS display pinion follows the fingers and adds no independent DOF.
+    if model.existJointName("pinion_joint"):
+        gear = model.getJointId("pinion_joint")
+        if model.inertias[gear].mass == 0:
+            model = pin.buildReducedModel(model, [gear], pin.neutral(model))
+    return model
 
 
 def get_end_effector_frame() -> str:

@@ -38,6 +38,20 @@ class ExampleModelMappingTests(unittest.TestCase):
                 for joint in model.joints[7:]:
                     self.assertTrue(joint.shortname().startswith("JointModelP"))
 
+    def test_rs_visualizer_accepts_control_coordinates_and_keeps_pinion_meshes(self):
+        example = load_example("rs_visualizer", "sim/visualizer.py")
+        path = str(ROOT / "urdf/RS/urdf/ReBot_Arm_RS.urdf")
+        model = load_robot_model(path)
+        with patch.object(example.meshcat, "Visualizer"), patch.object(example, "MeshcatVisualizer"):
+            viz = example.Visualizer(open_browser=False, urdf_path=path)
+            self.assertEqual(list(viz.model.names), list(model.names))
+            self.assertFalse(viz.model.existJointName("pinion_joint"))
+            self.assertTrue(viz.model.existFrame("gripper_pinion"))
+            pinion = viz.model.getFrameId("gripper_pinion")
+            self.assertTrue(any(obj.parentFrame == pinion for obj in viz._visual_model.geometryObjects))
+            viz.update(pin.neutral(model))
+            viz._viz.display.assert_called_once()
+
     def test_ik_cli_reports_only_arm_angles(self):
         example = load_example("ik_example", "6_ik_test.py")
         for vendor, model, frame_id in self.models():
