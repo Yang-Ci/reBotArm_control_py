@@ -36,7 +36,7 @@ from reBotArm_control_py.kinematics import load_robot_model
 
 UPSTREAM = STATIC_DIR
 PLAN = UPSTREAM / "results/hardware_rs/rs_hw_static_plan.csv"
-PLAN_DIGEST = "7fe720cd6db1adc0c43b7680d00487f6ca57fbc42a88682ef31cfd64c4aefaaa"
+PLAN_DIGEST = "d3c5577a63a510aec605aaef4363b3ab524283597330636df714098ffeb6b1b4"
 JOINTS = [f"joint{i}" for i in range(1, 7)]
 HEADER = ["timestamp"] + [prefix + name for prefix in ("", "t_", "dir_") for name in JOINTS]
 PLAN_HEADER = ["order", "source_index"] + ["q_" + name for name in JOINTS]
@@ -264,7 +264,7 @@ def save_samples_only(folder, rows, accepted, reason):
 def resume_samples(channel, work, routes):
     """Read only checkpointed batches. Never assume an orphaned raw CSV is complete."""
     if (work / "session.txt").read_text() != f"{PLAN_DIGEST} {channel}":
-        raise ValueError("采集路线或 CAN 通道与原会话不一致")
+        raise ValueError("采集路线或 CAN 通道与原会话不一致，请新建会话，不要混用不同计划的采样数据")
     accepted = {}
     partial_batches = []
     for folder in sorted(work.iterdir()):
@@ -290,7 +290,7 @@ def resume_samples(channel, work, routes):
 
 
 def collect_round(channel, work, routes, accepted):
-    """Run the unmodified 100-pose plan once per invocation."""
+    """Run the pinned 100-pose plan once per invocation."""
     rows = routes["base1"]
     folder = work / (datetime.now().strftime("%Y%m%d%H%M%S%f") + "_base1")
     folder.mkdir()
@@ -367,7 +367,7 @@ def parse_args():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-disabled", action="store_true",
                       help="仅连接 CAN 检查七轴失能反馈，临时开关主动上报，不使能、不运动、不写零点")
-    mode.add_argument("--collect", "--static", action="store_true", help="静态采集，Hopcan 原版 100 组")
+    mode.add_argument("--collect", "--static", action="store_true", help="静态采集，RS 修订计划 100 组")
     mode.add_argument("--all", action="store_true", help="先做静力学，再用本轮结果做动力学辨识")
     parser.add_argument("--auto-real", action="store_true",
                         help="与 --all 一起在现场终端启动真机，静态和动态间不询问，导出后退出")
@@ -451,7 +451,8 @@ def main():
         if use_static or not use_dynamic:
             verified_bytes(UPSTREAM / RS_CONFIG, SHARED_FILES[RS_CONFIG])
             print(f"Hopcan {REVISION[:7]} · 静态辨识 · 固定夹爪六轴 · 采集增益 {UPSTREAM / RS_CONFIG}")
-            print("Hopcan RS 原版 100 个姿态 · 转场和回零插值峰速 0.40 rad/s，接近目标最高 0.30 rad/s")
+            print("Hopcan RS 100 个姿态 · order=81 的 J3 已增加 0.06 rad · 转场和回零插值峰速 0.40 rad/s，接近目标最高 0.30 rad/s")
+            print("RS 净空提示 · order=32（第 33 点）负向预偏移的模型间隙仅约 0.285 mm，真机采集前请核实。")
             if preview:
                 if args.resume:
                     saved = resume_samples(args.channel, args.resume.expanduser().resolve(), routes)

@@ -159,8 +159,11 @@ def test_missing_pair_stops_after_one_pass_and_resume_finishes(monkeypatch, tmp_
     assert prompt.call_count == 2
 
 
-def test_legacy_session_never_starts_new_route(tmp_path, monkeypatch):
-    old = "aa72da38df271a8805f22b0bfe25bf46139f95fccb53afdf71147922801c001e"
+@pytest.mark.parametrize("old", [
+    "aa72da38df271a8805f22b0bfe25bf46139f95fccb53afdf71147922801c001e",
+    "7fe720cd6db1adc0c43b7680d00487f6ca57fbc42a88682ef31cfd64c4aefaaa",
+])
+def test_legacy_session_never_starts_new_route(tmp_path, monkeypatch, old):
     (tmp_path / "session.txt").write_text(old + " fake")
     monkeypatch.setattr(cal, "run_collector", lambda *_: pytest.fail("started a second plan"))
     with pytest.raises(ValueError, match="路线"):

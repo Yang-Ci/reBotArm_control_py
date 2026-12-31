@@ -1,4 +1,5 @@
 """RS two-stage identification regression tests. No physical CAN required."""
+from hashlib import sha256
 import importlib
 import json
 from pathlib import Path
@@ -248,7 +249,11 @@ def test_bundled_static_stage_is_the_same_unified_checkout(pinned_hopcan):
     upstream = pinned_hopcan.parent / "Static-Parameter-Identification"
     if not upstream.is_dir():
         pytest.skip("Only the dynamic subdirectory is installed")
-    assert cal.PLAN.read_bytes() == (upstream / "results/hardware_rs/rs_hw_static_plan.csv").read_bytes()
+    expected = (upstream / "results/hardware_rs/rs_hw_static_plan.csv").read_bytes()
+    # The pinned pre-correction checkout differs by exactly one J3 value.
+    if sha256(expected).hexdigest() == "7fe720cd6db1adc0c43b7680d00487f6ca57fbc42a88682ef31cfd64c4aefaaa":
+        expected = expected.replace(b",0.32265655085633393,", b",0.38265655085633393,", 1)
+    assert rs_hopcan.verified_bytes(cal.PLAN, cal.PLAN_DIGEST) == expected
     for path in (cal.UPSTREAM / "src").rglob("*.py"):
         assert path.read_bytes() == (upstream / path.relative_to(cal.UPSTREAM)).read_bytes()
     for name in rs_hopcan.SHARED_FILES:

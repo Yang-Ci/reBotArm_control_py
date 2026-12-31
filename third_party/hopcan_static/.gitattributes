@@ -1,0 +1,5 @@
+# Preserve pinned Hopcan content and plan hashes on Windows checkouts.
+*.csv text eol=lf
+*.urdf text eol=lf
+*.yaml text eol=lf
+*.py text eol=lf
