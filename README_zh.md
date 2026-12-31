@@ -127,6 +127,8 @@ NPZ 必须与配套的 `ReBot_Arm_DM_fixed_gripper.urdf` 同目录。本机文�
 
 **两个案例就绪后默认 OFF，电机已使能，保留重力补偿和 J3/J4 基础阻尼。** 停稳后点击“应用参数”可以预设参数，控制仍保持 OFF。手拖中也可用面板或终端切换 `on` 和 `off`，无需等速度读数归零。案例 12 只在 OFF 切到 ON 时记录弹簧点，重复 `on` 或经过关节边界都保留原参考。关闭窗口或点击“回零并退出”会请求回零。两个案例默认打开调参窗口。加 `--no-ui` 可仅在终端使用 `on`、`off` 和 `q`。如希望就绪后直接开启附加控制，可加 `--start-on`。
 
+选用 `calibration/rs/interactive.yaml` 中配套的辨识 URDF 和 MIT 调参文件后，**案例 11 开启阻尼时补偿齿槽，案例 12 开启阻抗时补偿齿槽和回弹摩擦**。终端和窗口显示启用的项目。两项补偿在 ON 后用 0.1 秒渐入，共用原有附加力矩限幅，优先保留原阻尼或阻抗指令。OFF、启动和回零时均关闭。单独指定模型或未配置配套参数时，沿用原来的控制。详见[手拖补偿和日志](docs/b601_calibration_zh.md#手拖补偿和日志)。
+
 **示例 11 · 手动拖动**。先体验带基础阻尼的重力补偿，再点击“开启阻尼”。沿同一方向慢推、快推、停住，对比阻力变化。窗口可调六个方向的阻尼和每个关节的附加力矩限幅，显示末端线速度、角速度、实际阻尼增益和限幅状态。限幅默认 0.25 N·m，窗口最高 1.50 N·m，可用 `--torque-limit` 降低可调上限。
 
 ```bash
@@ -134,6 +136,8 @@ NPZ 必须与配套的 `ReBot_Arm_DM_fixed_gripper.urdf` 同目录。本机文�
 ```
 
 **示例 12 · 弹簧回位**。拖到希望回位的位置，点击“开启阻抗”，记录此时的末端位姿和关节角。轻推末端后撤去推力，在窗口观察位置偏差、姿态偏差和力矩限幅。默认使用末端等效质量阻尼，阻尼比 0.8，平移刚度为 55/50/55 N/m，旋转刚度为每轴 3 N·m/rad。附加力矩限幅从每关节 1.50 N·m 启动。
+
+使用本机配套参数时，默认 `mass` 模式会在快速回弹时增加阻尼。斜拉后，若水平回拉会带动末端继续上升，控制器会在原有力矩额度内加强 Z 向制动。开启六轴关节弹簧时，J3 低速回弹会得到额外摩擦补偿。J3、J4 分别根据各自的角差和末端偏差调整回拉和低速阻尼，停稳后摩擦补偿归零，齿槽补偿保留。`fixed` 保持固定阻尼。松手标记只用于分析日志。
 
 ```bash
 .venv/bin/python example/12_rs_cartesian_impedance.py
@@ -205,7 +209,7 @@ J1～J6 的目标都是 0°，J2、J3 无偏置。首组六轴零位指令全部
 
 `--joint-impedance` 在末端阻抗上叠加 joint1 至 joint6 各自的关节弹簧和阻尼。每轴刚度为 2 N·m/rad，阻尼为 0.08 N·m·s/rad。开启阻抗时记录六轴实测角度作为关节弹簧参考。它只参与附加力矩计算，六轴 MIT 位置增益仍为零。保持托住机械臂，轻推肘部或腕部后停住，可以感受朝参考角度的回拉。
 
-末端与关节的附加力矩相加后统一限幅，每轴默认上限为 1.50 N·m，再叠加重力补偿。输入 `off` 同时关闭两种阻抗，重新输入 `on` 同时记录新的末端位姿和关节参考角。`logs/rs_cartesian_impedance_joint_*.csv` 中的 `task_joint*_nm` 记录限幅后的合计附加力矩。
+每轴附加力矩默认上限为 1.50 N·m。输入 `off` 同时关闭两种阻抗及手拖补偿，重新输入 `on` 同时记录新的末端位姿和关节参考角。`logs/rs_cartesian_impedance_joint_*.csv` 中的 `task_joint*_nm` 记录限幅和边界处理后的合计附加力矩，已包含启用的齿槽和摩擦补偿。单独的 `gravity_joint*_nm` 只记录重力前馈。
 
 ### RS 辨识模型与重力补偿
 
@@ -256,15 +260,16 @@ cd ~/reBotArm_control_py
 
 ### 动态阶段准备
 
-静态流程和案例 11、12 读取融合参数不需要额外仓库。动态阶段调用 [Hopcan 动力学原脚本](https://github.com/hopcan/Dynamic-Parameter-Identification/tree/07385b57ef650f918ce0e9456b5bb5972af559ad)。首次使用动态阶段时安装可选依赖并准备指定版本的原仓库。若已有对应版本，可跳过克隆，目录不同时加 `--hopcan-dir /path/to/Dynamic-Parameter-Identification`。程序校验脚本、配置、模型和轨迹文件的哈希值。
+静态辨识沿用内置脚本，案例 11、12 读取融合参数也无需额外仓库。动态阶段直接使用 [Hopcan 统一仓库的 `main` 分支](https://github.com/hopcan/Parameter-Identification/tree/main)。已有本地副本时可跳过克隆，用 `--hopcan-dir` 指定仓库根目录或其中的 `Dynamic-Parameter-Identification` 子目录。
 
-**RS 动态训练已去掉原第 4 段。** 实机反馈显示，折叠时夹爪座可能碰到第二连杆。案例 13 的 [本地训练计划](example/rs_training_plan.py) 移除了原轨迹 33–46 秒之间的激励及其进出过渡。第 3 段结束后沿原过渡反向回到第 2 段中心，再以五次多项式衔接第 5 段。保留 5 段激励、原采样间隔和独立验证轨迹。直接运行上游采集器仍会使用含有风险动作的原计划。
+**案例 13 保留原采集增益。** 程序核对脚本、RS 模型、轨迹和[本地 RS 配置](third_party/hopcan_static/config/rebotRS.yaml)的 SHA-256。任一文件不匹配时，程序会在采集前停止。更新 Hopcan 后请重新运行下方离线预览。案例 13 在临时目录内用本地配置运行动态采集器，不改动外部仓库。直接运行上游脚本会使用不同的 MIT 增益。
+
+预览与采集均原样复制 Hopcan 的训练和验证 CSV。上游已移除原第 4 段折叠动作及进出过渡，避免夹爪座接近第二连杆。第 3 段结束后沿原过渡反向回到第 2 段中心，再以五次多项式衔接第 5 段。案例 13 仅在[离线处理旧记录](example/rs_training_plan.py)时排除该段。
 
 ```bash
 cd ~/reBotArm_control_py
 uv sync --extra identification --locked
-git clone https://github.com/hopcan/Dynamic-Parameter-Identification.git ~/Dynamic-Parameter-Identification
-git -C ~/Dynamic-Parameter-Identification checkout --detach 07385b57ef650f918ce0e9456b5bb5972af559ad
+git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~/hopcan-b601
 .venv/bin/python example/13_rs_gravity_identification.py --dynamic --dry-run
 ```
 
@@ -304,7 +309,7 @@ git -C ~/Dynamic-Parameter-Identification checkout --detach 07385b57ef650f918ce0
 
 只需复制一个 URDF 到装有 SDK 的设备。文件包含固定夹爪六轴动力学模型，无外部网格依赖。扩展节点 `<rebot_identification>` 保存独立的静态重力回归系数、偏置和校验值。静态版保留原模型惯量和转子惯量，融合版保存新辨识的动力学参数。只读标准 URDF 标签的软件无法还原独立重力项和偏置。案例 11、12 会拒绝缺失扩展或校验失败的文件。旧版融合 NPZ 仍可用 `--params calibration/rs` 或直接指定文件。
 
-两例均只使用包内的静态重力和对应偏置补偿重力，案例 12 的 `mass` 模式从动态惯量计算等效质量阻尼。不会重复叠加旧 YAML 的转子惯量或重力。手拖与阻抗均不开启摩擦前馈、加速度或科氏力前馈。参数选择只在本次启动生效，省略后按上面的默认顺序选择模型和增益。
+两例均使用包内的静态重力和对应偏置补偿重力，案例 12 的 `mass` 模式从动态惯量计算等效质量阻尼。不会重复叠加旧 YAML 的转子惯量或重力。单独指定模型时，手拖与阻抗均不开启摩擦前馈。使用 `interactive.yaml` 配套参数时，案例 12 开启阻抗后按实测速度补偿回弹摩擦。两例均不使用加速度或科氏力前馈。命令行参数只在本次启动生效。
 
 ### 仅做 121 姿态静力学辨识
 

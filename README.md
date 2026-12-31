@@ -62,6 +62,10 @@ An explicit `--params FILE` takes priority over a local `calibration/dm/dm_real_
 
 After takeover, RS examples 11 and 12 use streamed encoder feedback for startup, hand guiding and regular homing. The target rates are 250 Hz for six-axis MIT writes and 100 Hz for feedback, gravity and Cartesian torque updates. The terminal reports measured rates on exit. The `stream.phases` section of the adjacent `.home.json` file also records maximum intervals. The impedance CSV contains one row per processed guidance sample.
 
+With a matched local URDF and MIT profile, RS example 11 adds cogging compensation when damping is ON. RS example 12 adds cogging compensation and assists motion back toward the spring reference using the fitted friction model. These terms ramp in over 100 ms and share the existing added torque limit with the original task. They are inactive during startup, OFF and homing. The [guidance log fields](docs/b601_calibration_zh.md#手拖补偿和日志) separate these terms from gravity.
+
+With that profile, example 12 increases damping during fast returns in the default `mass` mode. When the tool rises on a diagonal return, the controller uses the inertia model to estimate how much horizontal forces accelerate it upward. It gives vertical braking priority within the existing torque budget. With joint springs on, J3 receives extra friction compensation during slow returns. J3 and J4 each use their own angular error and the tool pose error to adjust spring assistance and damping. Sliding compensation fades to zero at rest while cogging compensation remains active. The `fixed` mode keeps constant damping. The `release` command only marks the log.
+
 Use the panel or enter `on` and `off` while guiding. Example 12 sets its spring reference when you switch from OFF to ON. Crossing a joint boundary keeps the selected mode and reference. The controller blocks outward task torque at that joint and retains inward restoring torque. The panel identifies the affected joints. Check `stream.mode_events` in the same JSON file for recent switch commands and boundary changes.
 
 The current RS URDF uses measured masses and centers of mass. The model totals 6.5503 kg. Each gripper finger weighs 55.9 g and has 0–50 mm of travel. [URDF source](urdf/RS/urdf/ReBot_Arm_RS.urdf)
@@ -89,17 +93,18 @@ Copy just the URDF to another SDK installation. The six-axis fixed-gripper model
 
 ### Optional two-stage identification
 
-Example 13 also runs the [pinned Hopcan dynamics scripts](https://github.com/hopcan/Dynamic-Parameter-Identification/tree/07385b57ef650f918ce0e9456b5bb5972af559ad) from a separate checkout. Install the SciPy extra and preview both trajectories offline.
+Example 13 uses the [Hopcan Parameter-Identification `main` branch](https://github.com/hopcan/Parameter-Identification/tree/main) for the dynamic stage. If you already have a checkout, skip the clone and pass its root or its `Dynamic-Parameter-Identification` subdirectory to `--hopcan-dir`. Static-only identification still uses the bundled scripts.
+
+The SDK checks the SHA-256 hashes of the scripts, RS model, trajectories and [local RS configuration](third_party/hopcan_static/config/rebotRS.yaml). If an upstream change affects a checked file, the dynamic stage stops before collection. Run the offline preview again after updating Hopcan. Example 13 retains its original MIT gains. Running Hopcan directly uses different gains.
 
 ```bash
 uv sync --extra identification --locked
-git clone https://github.com/hopcan/Dynamic-Parameter-Identification.git ~/Dynamic-Parameter-Identification
-git -C ~/Dynamic-Parameter-Identification checkout --detach 07385b57ef650f918ce0e9456b5bb5972af559ad
+git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~/hopcan-b601
 .venv/bin/python example/13_rs_gravity_identification.py --dynamic --dry-run
 ```
 
 Use `--dynamic` to keep the bundled 121-pose gravity fit, add `--static-params FILE` to reuse a personal fit, or use `--all` to measure both on the same arm. `--static` retains the original static-only workflow. Review the full workspace and return path before hardware use. Interactive mode asks for `DYNAMIC` before collection. Using `--all --auto-real` skips both operator prompts. Both modes automatically re-enable between training and validation. Maintain independent support, a clear workspace and emergency-stop supervision throughout.
 
-Example 13 [omits the fourth RS excitation and both surrounding transitions](example/rs_training_plan.py) because the gripper housing can contact the upper arm while folding. Preview and collection use the same 3082-point training plan and the original 1390-point validation plan. Running the upstream collector directly still selects the original trajectory. For recordings matching the old 3482-point plan, `--fit-dynamic` removes that motion before filtering and differentiates each retained block separately. The raw recordings remain unchanged. See `preprocessing.json` in the new session for the excluded indices and block lengths.
+Preview and collection copy Hopcan’s five-segment training CSV (3082 points) and validation CSV (1390 points) unchanged. The upstream plan already omits the fourth excitation and both transitions where the gripper housing could contact the upper arm. For recordings matching the old 3482-point plan, `--fit-dynamic` removes that motion before filtering and differentiates each retained block separately. The raw recordings remain unchanged. See `preprocessing.json` in the new session for the excluded indices and block lengths.
 
 Use `--urdf calibration/rs/ReBot_Arm_RS_identified.urdf` in examples 11 and 12. The original `--params calibration/rs` option still loads the fused NPZ. Both use the embedded static gravity fit. Example 12 also uses the fitted inertia for mass-based damping. Friction feedforward stays off. Neither the external checkout nor SciPy is required to load the result.
