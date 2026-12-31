@@ -154,11 +154,13 @@ class ExampleModelMappingTests(unittest.TestCase):
             with self.subTest(example=filename):
                 example = load_example("arm_pose_example", filename)
                 robot, controller = Mock(), Mock()
-                robot.arm.num_joints = 6
-                robot.get_state.return_value = (np.array([0.] * 6 + [2.]), None, None)
-                with patch.object(example, "RebotArm", return_value=robot), \
-                        patch.object(example, "RebotArmEndPose", return_value=controller), \
-                        patch.object(example, "joint_to_pose", return_value=(np.zeros(3), np.array([.1, .2, .3]))) as pose, \
+                robot.temperature_stop_reason = robot.control_loop_error = None
+                controller.rebotarm = robot
+                controller.measured_positions.return_value = (np.zeros(6), 2.)
+                controller.last_error = None
+                shared = example.b601_interactive
+                with patch.object(shared, "make_controller", return_value=controller), \
+                        patch.object(shared, "joint_to_pose", return_value=(np.zeros(3), np.array([.1, .2, .3]))) as pose, \
                         patch("builtins.input", side_effect=["end_state", "1", "nan 0 0", "0.2 0 0.3 # keep orientation", "q"]), \
                         contextlib.redirect_stdout(io.StringIO()):
                     example.main()
@@ -167,6 +169,8 @@ class ExampleModelMappingTests(unittest.TestCase):
                 expected = dict(x=.2, y=0., z=.3, roll=.1, pitch=.2, yaw=.3)
                 if method == "move_to_traj":
                     expected["duration"] = 2.
+                robot.get_state.assert_not_called()
+                controller.measured_positions.assert_called()
                 getattr(controller, method).assert_called_once_with(**expected)
                 controller.end.assert_called_once_with()
 
