@@ -5,60 +5,66 @@ rebotarm.yaml 只提供 hardware_yaml 字段。
 """
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import Iterator, List, Tuple
 
 import numpy as np
 import pinocchio as pin
-import yaml
 
-from .._resources import ASSETS
+from .. import _resources
 
-_cfg_dir = ASSETS / "config"
-_global_cfg = _cfg_dir / "rebotarm.yaml"
-_project_root = _cfg_dir.parent
-
-_hw_cfg_cache: dict | None = None
+_DESCRIPTION_DIRS = ("reBot_Arm_description", "Rebot_Arm_description")
 
 
-def _hw_config() -> dict:
-    """Load kinematics fields (urdf_path, end_effector_frame) from the hardware YAML."""
-    global _hw_cfg_cache
-    if _hw_cfg_cache is not None:
-        return _hw_cfg_cache
+def _standard_urdf_paths(path: Path) -> Iterator[Path]:
+    """Try known B601 spellings after checking the exact path first."""
+    for arm in ("RS", "DM"):
+        current, legacy = f"reBot_Arm_{arm}.urdf", f"ReBot_Arm_{arm}.urdf"
+        if path.name in (current, legacy):
+            break
+    else:
+        return
 
-    hw_yaml = ""
-    if _global_cfg.exists():
-        global_data = yaml.safe_load(_global_cfg.read_text()) or {}
-        hw_yaml = global_data.get("hardware_yaml", hw_yaml)
+    other = legacy if path.name == current else current
+    yield path.with_name(other)
+    base = path.parent
+    arm_dir = Path(arm) / "urdf"
+    if base.parts[-2:] == arm_dir.parts:
+        base = base.parent.parent
+        if base.name in _DESCRIPTION_DIRS:
+            for directory in _DESCRIPTION_DIRS:
+                if directory != base.name:
+                    sibling = base.with_name(directory) / arm_dir
+                    yield sibling / path.name
+                    yield sibling / other
+            base = base.parent
 
-    hw_path = _cfg_dir / hw_yaml
-    if not hw_path.exists():
-        raise FileNotFoundError(f"Hardware config not found: {hw_path}")
-
-    _hw_cfg_cache = yaml.safe_load(hw_path.read_text()) or {}
-    return _hw_cfg_cache
+    # Only SDK-relative aliases may fall back to bundled assets.
+    if base == _resources.ASSETS:
+        yield _resources.ASSETS / "urdf" / arm_dir / path.name
+        yield _resources.ASSETS / "urdf" / arm_dir / other
 
 
-def _resolve_urdf(urdf_path: str | None = None) -> Tuple[str, List[str]]:
+def _resolve_urdf(urdf_path: str | Path | None = None) -> Tuple[str, List[str]]:
     if urdf_path is None:
-        urdf_path = _hw_config().get("urdf_path", "")
+        urdf_path = _resources.hardware_config().get("urdf_path", "")
 
     if not urdf_path:
         raise ValueError("urdf_path is empty. Set it in the hardware config file.")
 
-    if not Path(urdf_path).is_absolute():
-        urdf_path = str(_project_root / urdf_path)
+    path = _resources.ASSETS / urdf_path
+    if not path.exists() and not path.is_symlink():
+        path = next((p for p in _standard_urdf_paths(path) if p.is_file()), path)
 
     # URDFs in this repo use two mesh-path conventions:
     #   "../meshes/..." resolved from the URDF's own directory, and
     #   "meshes/..."    resolved from the package root (the URDF dir's parent).
     # Hand Pinocchio both so either convention resolves without per-URDF tweaks.
-    urdf_dir = Path(urdf_path).resolve().parent
+    urdf_dir = path.resolve().parent
     package_dirs = [str(urdf_dir), str(urdf_dir.parent)]
-    return urdf_path, package_dirs
+    return str(path), package_dirs
 
 
-def load_robot_model(urdf_path: str | None = None) -> pin.Model:
+def load_robot_model(urdf_path: str | Path | None = None) -> pin.Model:
     path, _ = _resolve_urdf(urdf_path)
     model = pin.buildModelFromUrdf(str(path))
     # Both B601 variants include the display gear in the measured palm inertia.
@@ -72,7 +78,7 @@ def load_robot_model(urdf_path: str | None = None) -> pin.Model:
 
 
 def get_end_effector_frame() -> str:
-    return _hw_config().get("end_effector_frame", "gripper_end")
+    return _resources.hardware_config().get("end_effector_frame", "gripper_end")
 
 
 def get_joint_count() -> int:

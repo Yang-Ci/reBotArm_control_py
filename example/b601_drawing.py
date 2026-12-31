@@ -15,6 +15,7 @@ import pinocchio as pin
 from example.b601_exit import disconnect, operator_home
 from example.b601_interactive import local_pair, profile_rate
 from example.b601_paths import orbit_steps, rectangle_steps
+from reBotArm_control_py._resources import hardware_config_path
 from reBotArm_control_py.actuator import RebotArm, load_cfg
 from reBotArm_control_py.controllers.measured_motion import MeasuredMotion, RSArrivalSpeed
 from reBotArm_control_py.controllers.b601 import parking_pose
@@ -517,6 +518,8 @@ def run(kind, args):
         config = f"rebotarm_{args.arm}.yaml"
     elif config and Path(config).is_file():
         config = str(Path(config).resolve())
+    elif config is None:
+        config = hardware_config_path()
     cfg = load_cfg(config)
     arm = {"gripper_end": "rs", "end_link": "dm"}.get(cfg["end_effector_frame"])
     if arm is None or (args.arm and args.arm != arm):
@@ -524,7 +527,7 @@ def run(kind, args):
     mode = args.control_mode or cfg["arm_control_mode"]
     # Resolve once for planning, execution, startup output and the status file.
     _apply_local_pair(args, cfg, mode)
-    rate = args.rate or (cfg["rate"] if args.config else {"rs": 250., "dm": 200.}[arm])
+    rate = args.rate or ({"rs": 250., "dm": 200.}[arm] if args.arm else cfg["rate"])
     sim = None
     if args.sim:
         from reBotArm_control_py.simulation.plant import SimulatedArm, SimulationOptions

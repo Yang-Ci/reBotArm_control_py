@@ -33,7 +33,7 @@ class FkExampleTests(unittest.TestCase):
     def test_rs_and_dm_six_angle_cli_matches_full_model_fk(self):
         for vendor, frame in (("RS", "gripper_end"), ("DM", "end_link")):
             with self.subTest(vendor=vendor):
-                model = load_robot_model(str(ROOT / f"urdf/{vendor}/urdf/ReBot_Arm_{vendor}.urdf"))
+                model = load_robot_model(str(ROOT / f"urdf/{vendor}/urdf/reBot_Arm_{vendor}.urdf"))
                 q = np.zeros(model.nq)
                 q[:6] = np.radians([30, 10, -20, 0, 0, 0])
                 expected = compute_fk(model, q, frame_name=frame)

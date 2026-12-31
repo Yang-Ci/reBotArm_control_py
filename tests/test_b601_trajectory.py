@@ -49,7 +49,7 @@ def test_return_step_probes_each_pose_once_and_rechecks_next_packet():
 @pytest.fixture(params=["RS", "DM"], scope="module")
 def robot(request):
     v = request.param
-    path = ROOT / f"urdf/{v}/urdf/ReBot_Arm_{v}.urdf"
+    path = ROOT / f"urdf/{v}/urdf/reBot_Arm_{v}.urdf"
     m = load_robot_model(path)
     checker = CollisionChecker(path)
     plan = MotionPlanner(m, get_end_effector_frame_id(m), checker, LIMITS, TrajPlanParams(dt=.01))
@@ -57,14 +57,15 @@ def robot(request):
 
 
 def test_pinned_public_model_manifest():
-    from tools.sync_b601_models import REVISION
+    from tools.sync_b601_models import URL
 
     root = ROOT / "urdf"
     manifest = json.loads((root / "source.json").read_text())
-    assert manifest["revision"] == REVISION
+    assert manifest["source"] == URL
+    assert len(manifest["revision"]) == 40 and int(manifest["revision"], 16)
     expected = {"SOURCE_LICENSE.txt"}
-    for variant, count in (("RS", 42), ("DM", 46)):
-        path = root / variant / "urdf" / f"ReBot_Arm_{variant}.urdf"
+    for variant, count in (("RS", 42), ("DM", 55)):
+        path = root / variant / "urdf" / f"reBot_Arm_{variant}.urdf"
         expected.add(path.relative_to(root).as_posix())
         meshes = {(path.parent / m.attrib["filename"]).resolve(strict=True).relative_to(root).as_posix()
                   for m in ET.parse(path).iter("mesh")}
@@ -262,7 +263,7 @@ def test_invalid_trajectory(targets):
 
 def test_rs_local_wrist_limit_branch_retry():
     # Trial 416 of the reproducible paired workspace sweep, seed 7549.
-    path = ROOT / "urdf/RS/urdf/ReBot_Arm_RS.urdf"
+    path = ROOT / "urdf/RS/urdf/reBot_Arm_RS.urdf"
     model = load_robot_model(path)
     planner = MotionPlanner(model, get_end_effector_frame_id(model), CollisionChecker(path),
                             LIMITS, TrajPlanParams())

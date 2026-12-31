@@ -146,29 +146,31 @@ def publish(ctrl, source, result, output, backup=True):
     if sha256(raw).hexdigest() != digest:
         raise ValueError("采集期间输入 URDF 已变化，未发布")
     blob = with_ripple(raw, digest, result) if ctrl.calibrating else ctrl.check(result).encode()
-    with tempfile.NamedTemporaryFile(dir=output.parent, suffix=output.suffix, delete=False) as f:
-        temporary = Path(f.name)
-        try:
+    f = tempfile.NamedTemporaryFile(dir=output.parent, suffix=output.suffix, delete=False)
+    temporary = Path(f.name)
+    try:
+        # Close the temporary URDF or profile before replacing it on Windows.
+        with f:
             f.write(blob)
             f.flush()
             os.fsync(f.fileno())
-            if ctrl.calibrating:
-                check = MotionDynamics(ctrl._model, temporary)
-                if (check.urdf_kind != ctrl.dynamics.urdf_kind
-                        or not np.array_equal(check.fc, ctrl.dynamics.fc)
-                        or not np.array_equal(check.fv, ctrl.dynamics.fv)
-                        or not np.array_equal(check.gravity(ctrl.base), ctrl.dynamics.gravity(ctrl.base))):
-                    raise ValueError("齿槽标定后动力学参数不一致")
-            else:
-                check, _ = MITProfile.read(temporary, ctrl.dynamics, ctrl._arm_group, ctrl.rebotarm.rate)
-                if check != result:
-                    raise ValueError("调参文件回读与实测结果不一致")
-            if backup and output.exists():
-                saved = output.with_name(f"{output.name}.{_stamp()}.bak")
-                shutil.copy2(output, saved)
-                print(f"上一版结果已备份至 {saved}")
-            temporary.replace(output)
-        finally:
-            temporary.unlink(missing_ok=True)
+        if ctrl.calibrating:
+            check = MotionDynamics(ctrl._model, temporary)
+            if (check.urdf_kind != ctrl.dynamics.urdf_kind
+                    or not np.array_equal(check.fc, ctrl.dynamics.fc)
+                    or not np.array_equal(check.fv, ctrl.dynamics.fv)
+                    or not np.array_equal(check.gravity(ctrl.base), ctrl.dynamics.gravity(ctrl.base))):
+                raise ValueError("齿槽标定后动力学参数不一致")
+        else:
+            check, _ = MITProfile.read(temporary, ctrl.dynamics, ctrl._arm_group, ctrl.rebotarm.rate)
+            if check != result:
+                raise ValueError("调参文件回读与实测结果不一致")
+        if backup and output.exists():
+            saved = output.with_name(f"{output.name}.{_stamp()}.bak")
+            shutil.copy2(output, saved)
+            print(f"上一版结果已备份至 {saved}")
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
     print(f"已保存并回读 {output}  SHA256 {sha256(blob).hexdigest()[:12]}", flush=True)
     return sha256(blob).hexdigest()

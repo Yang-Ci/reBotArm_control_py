@@ -33,41 +33,19 @@ import math
 import threading
 import time
 from contextlib import contextmanager, nullcontext
+from copy import deepcopy
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 import numpy as np
-import yaml
 
 from motorbridge import Controller, Mode, CallError
 
 from .temperature import TemperatureLimits, TemperatureProtection
-from .._resources import ASSETS
-
-_CFG_DIR = ASSETS / "config"
-_GLOBAL_CFG = _CFG_DIR / "rebotarm.yaml"
+from .._resources import hardware_config, hardware_config_path as _resolve_hw_cfg_path
 
 # The existing initial DM read and hand-guidance reader use a 100 ms deadline.
 FEEDBACK_TIMEOUT_S = .1
-
-
-def _resolve_hw_cfg_path(hw_yaml: str | None = None) -> Path:
-    if hw_yaml is None:
-        if not _GLOBAL_CFG.exists():
-            raise FileNotFoundError(f"{_GLOBAL_CFG} not found")
-        data = yaml.safe_load(_GLOBAL_CFG.read_text())
-        hw_yaml = data.get("hardware_yaml") if data else None
-        if not hw_yaml:
-            raise ValueError("hardware_yaml not set in rebotarm.yaml")
-
-    p = Path(hw_yaml)
-    if p.is_absolute():
-        return p
-    path = _CFG_DIR / hw_yaml
-    if path.exists():
-        return path
-    raise FileNotFoundError(f"hardware config not found: {path}")
 
 
 # --------------------------------------------------------------------------
@@ -91,10 +69,7 @@ class JointCfg:
 
 
 def load_cfg(hw_yaml: str | None = None) -> dict:
-    hw_path = _resolve_hw_cfg_path(hw_yaml)
-
-    with open(hw_path, "r") as f:
-        data = yaml.safe_load(f)
+    data = deepcopy(hardware_config(hw_yaml))
 
     joints = []
     for j in data.get("joints", []):
@@ -138,9 +113,7 @@ def load_gravity_compensation_config(
     ``gravity_compensation``. Hardware YAML files without ``profiles`` remain
     compatible and return their legacy/default gravity-compensation mapping.
     """
-    hw_path = _resolve_hw_cfg_path(hw_yaml)
-    with open(hw_path, "r") as f:
-        data = yaml.safe_load(f) or {}
+    data = deepcopy(hardware_config(hw_yaml))
 
     gravity_cfg = data.get("gravity_compensation", {}) or {}
     if not isinstance(gravity_cfg, dict):
@@ -726,8 +699,9 @@ class RebotArm:
 
     def __init__(self, hw_yaml: str | None = None, *, rate: float | None = None) -> None:
         """Read configuration only. An optional loop rate applies to this instance."""
-        self._hw_yaml = _resolve_hw_cfg_path(hw_yaml).name
-        cfg = load_cfg(hw_yaml)
+        hw_path = _resolve_hw_cfg_path(hw_yaml)
+        self._hw_yaml = hw_path.name
+        cfg = load_cfg(str(hw_path))
 
         self._name: str = cfg["name"]
         self._channel: str = cfg["channel"]

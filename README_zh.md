@@ -20,6 +20,8 @@
 
 `RebotArmEndPose` 保留 `start()`、`move_to_ik()`、`move_to_traj()` 和 `end()`。普通 IK 已带同步限速、限加速度、限 jerk 和整段碰撞检查。新接口包括 `move_to_pose()`、`move_linear_pose()`、`follow_joint_trajectory()` 和 `wait_until_idle()`。提交返回 True 表示接受规划，到位还要等反馈稳定。失败时查看 `last_error`。
 
+在 [config/rebotarm.yaml](config/rebotarm.yaml) 中将 `hardware_yaml` 设为 `rebotarm_rs.yaml` 或 `rebotarm_dm.yaml`。离线示例不带 `--arm` 时使用所选机型。仓库已附带两款标准模型。以后可在装好仿真依赖的环境中运行 `python tools/sync_b601_models.py --latest`，同时[更新两款 URDF 和网格](urdf/README.md)。
+
 先在独立环境跑离线示例。下列命令无需接线，均使用 MuJoCo 内存驱动。
 
 ```bash
@@ -107,7 +109,7 @@ NPZ 必须与配套的 `ReBot_Arm_DM_fixed_gripper.urdf` 同目录。本机文�
 
 ## 当前 RS 模型
 
-当前 RS URDF 使用实测质量和质心。模型总质量为 6.5503 kg，每侧夹爪手指为 55.9 g，滑动行程各为 0–50 mm。 [URDF 源文件](urdf/RS/urdf/ReBot_Arm_RS.urdf)
+当前 RS URDF 使用实测质量和质心。模型总质量为 6.5503 kg，每侧夹爪手指为 55.9 g，滑动行程各为 0–50 mm。 [URDF 源文件](urdf/RS/urdf/reBot_Arm_RS.urdf)
 
 ## 笛卡尔阻尼
 

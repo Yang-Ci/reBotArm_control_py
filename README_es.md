@@ -17,4 +17,4 @@ Para las instrucciones de uso completas, consulta la wiki oficial:
 
 ## Modelo RS actual
 
-El URDF RS actual utiliza las masas y los centros de masa medidos. La masa total del modelo es de 6,5503 kg. Cada dedo de la pinza pesa 55,9 g y tiene un recorrido de 0 a 50 mm. [Archivo URDF](urdf/RS/urdf/ReBot_Arm_RS.urdf)
+El URDF RS actual utiliza las masas y los centros de masa medidos. La masa total del modelo es de 6,5503 kg. Cada dedo de la pinza pesa 55,9 g y tiene un recorrido de 0 a 50 mm. [Archivo URDF](urdf/RS/urdf/reBot_Arm_RS.urdf)

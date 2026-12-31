@@ -22,7 +22,7 @@ def arm(request, tmp_path):
     """Turn the SDK geometry into an independent six-body fixed gripper file."""
     variant = request.param
     v = variant.upper()
-    path = ROOT / "urdf" / v / "urdf" / f"ReBot_Arm_{v}.urdf"
+    path = ROOT / "urdf" / v / "urdf" / f"reBot_Arm_{v}.urdf"
     control = load_robot_model(path)
     closed = pin.buildReducedModel(control, [7, 8], pin.neutral(control))
     description = ET.parse(path)
@@ -292,7 +292,7 @@ def test_rs_example13_urdf_gravity_once_and_no_geometry_changes(tmp_path):
     from reBotArm_control_py.dynamics.rs_urdf import load_rs_urdf
 
     path = ROOT / "urdf/RS/identified/ReBot_Arm_RS_121.urdf"
-    control = load_robot_model(ROOT / "urdf/RS/urdf/ReBot_Arm_RS.urdf")
+    control = load_robot_model(ROOT / "urdf/RS/urdf/reBot_Arm_RS.urdf")
     nominal = MotionDynamics(control)
     model, gravity, kind, digest = load_rs_urdf(control, path)
     dyn = MotionDynamics(control, path)
@@ -316,7 +316,7 @@ def test_rs_example13_urdf_gravity_once_and_no_geometry_changes(tmp_path):
         np.testing.assert_allclose(a.gravity(q) - dyn.gravity(q), b.gravity(q) - nominal.gravity(q), atol=1e-12)
     with pytest.raises(ValueError, match="NPZ"):
         MotionDynamics(control, path, tmp_path / "must-not-be-read.npz")
-    dm = load_robot_model(ROOT / "urdf/DM/urdf/ReBot_Arm_DM.urdf")
+    dm = load_robot_model(ROOT / "urdf/DM/urdf/reBot_Arm_DM.urdf")
     with pytest.raises(ValueError, match="DM"):
         MotionDynamics(dm, path)
     damaged = tmp_path / "bad.urdf"

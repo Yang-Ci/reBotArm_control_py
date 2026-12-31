@@ -1,6 +1,7 @@
 """B601-RS / DM 的离线闭环示例。只使用内存传输和 MuJoCo。
 
 从仓库根目录执行
+    python -m example.sim.b601_motion  # 使用 config/rebotarm.yaml 选定的机型
     python -m example.sim.b601_motion --arm rs
     python -m example.sim.b601_motion --arm dm
     python -m example.sim.b601_motion --arm dm --mode mit --identified-urdf /path/to/dm.urdf
@@ -13,20 +14,22 @@ from pathlib import Path
 import numpy as np
 import pinocchio as pin
 
+from reBotArm_control_py._resources import hardware_config_path
+from reBotArm_control_py.actuator import load_cfg
 from reBotArm_control_py.controllers import RebotArmEndPose
 from reBotArm_control_py.kinematics import pad_q_for_model
 from reBotArm_control_py.simulation.plant import SimulatedArm
 from reBotArm_control_py.trajectory import MotionLimits
 
 
-def demonstrate(arm, mode=None, identified_urdf=None, identified_npz=None):
+def demonstrate(arm, mode=None, identified_urdf=None, identified_npz=None, *, hw_yaml=None):
     # 六个关节的单位均为 rad。为两个机型选择分别验证过的演示位姿。
     sign = 1. if arm == "rs" else -1.
     start = sign * np.array([.15, .77, 1.24, -.25, .25, -.22])
     near = start + sign * np.array([.12, .08, -.1, .07, -.1, .13])
     far = start + sign * np.array([.60, .30, -.35, .40, .32, -.28])
     other = start + sign * np.array([-.30, .10, .15, -.15, .14, .25])
-    sim = SimulatedArm(arm, start)
+    sim = SimulatedArm(arm, start, hw_yaml=hw_yaml)
     ctrl = RebotArmEndPose(
         sim, arm_control_mode=mode, identified_urdf=identified_urdf, identified_npz=identified_npz,
         limits=MotionLimits(velocity=1., acceleration=2.5, jerk=20.),
@@ -78,16 +81,22 @@ def demonstrate(arm, mode=None, identified_urdf=None, identified_npz=None):
         ctrl.end(home=False)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arm", choices=("rs", "dm"), required=True)
+    parser.add_argument("--arm", choices=("rs", "dm"), help="本次覆盖 config/rebotarm.yaml 选定的机型")
     parser.add_argument("--mode", choices=("mit", "posvel"), help="默认使用对应机型的 YAML 配置")
     parser.add_argument("--identified-urdf", type=Path, help="外部固定夹爪辨识 URDF，仅 MIT")
     parser.add_argument("--identified-npz", type=Path, help="静态或与 URDF 配套的两阶段 NPZ，仅 MIT")
-    args = parser.parse_args()
-    if (args.identified_urdf or args.identified_npz) and (args.mode or ("mit" if args.arm == "rs" else "posvel")) != "mit":
+    args = parser.parse_args(argv)
+    config = hardware_config_path(f"rebotarm_{args.arm}.yaml" if args.arm else None)
+    cfg = load_cfg(config)
+    arm = {"gripper_end": "rs", "end_link": "dm"}.get(cfg["end_effector_frame"])
+    if arm is None or (args.arm and args.arm != arm):
+        parser.error("请使用匹配机型的 control_py B601 配置")
+    mode = args.mode or cfg["arm_control_mode"]
+    if (args.identified_urdf or args.identified_npz) and mode != "mit":
         parser.error("使用外部辨识前馈需要明确指定 --mode mit")
-    demonstrate(args.arm, args.mode, args.identified_urdf, args.identified_npz)
+    demonstrate(arm, mode, args.identified_urdf, args.identified_npz, hw_yaml=config)
 
 
 if __name__ == "__main__":

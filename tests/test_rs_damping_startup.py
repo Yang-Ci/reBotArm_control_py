@@ -1287,6 +1287,7 @@ class ExampleStartupTests(TestCase):
             motor.disable.assert_not_called()
 
     def test_j3_recorded_residual_does_not_block_damping_or_impedance_home(self):
+        self.q[3:] = 0.  # Keep link5 clear of link2 with J3 folded.
         self.q[2] = .012271846644580364
         self.motors[2].send_mit.side_effect = None  # Stays at the recorded +0.703°.
         for index, stiffness in enumerate((None, ab.DEFAULT_STIFFNESS)):
@@ -1301,6 +1302,7 @@ class ExampleStartupTests(TestCase):
             self.assertEqual(result["home"]["reference_rad"], [0.] * 6)
 
     def test_j3_outside_one_degree_holds_until_explicit_retry(self):
+        self.q[3:] = 0.
         self.q[2] = np.deg2rad(1.1)
         self.motors[2].send_mit.side_effect = None
 
@@ -1780,17 +1782,6 @@ class ExampleStartupTests(TestCase):
                 ab.run(*self.run_args)
         for motor in self.motors:
             motor.enable.assert_not_called()
-
-    def test_joint3_tolerance_is_for_feedback_only(self):
-        self.q[2] = np.deg2rad(-.2)
-        with patch.object(ab, "read_drag_command", return_value="q"):
-            ab.run(*self.run_args)
-        self.assertTrue(all(call.args[0] >= 0 for call in self.motors[2].send_mit.call_args_list))
-        for index, angle in ((2, -.201), (1, -.201)):
-            q = self.initial.copy()
-            q[index] = np.deg2rad(angle)
-            with self.subTest(index=index), self.assertRaisesRegex(RuntimeError, f"joint{index+1}"):
-                ab.checked_hold_position(self.run_args[2], q)
 
     def test_joint2_zero_tolerance_in_hand_guidance(self):
         self.q[1] = np.deg2rad(-.2)

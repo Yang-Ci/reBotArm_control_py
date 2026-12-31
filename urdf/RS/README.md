@@ -1,6 +1,6 @@
 # B601-RS 机械描述
 
-当前 [官方 URDF](urdf/ReBot_Arm_RS.urdf) 使用 `../meshes/visual/step_*.stl` 中 42 个独立文件，40 个同时用于碰撞。原先的其他网格仍保留，不能按目录总文件数统计当前模型。复制模型时保留相对路径和 [来源许可证](../SOURCE_LICENSE.txt)。
+当前 [官方 URDF](urdf/reBot_Arm_RS.urdf) 使用 `../meshes/visual/step_*.stl` 中 42 个独立文件，40 个同时用于碰撞。原先的其他网格仍保留，不能按目录总文件数统计当前模型。复制模型时保留相对路径和 [来源许可证](../SOURCE_LICENSE.txt)。
 
 全机含底座 6.5503 kg，单指 55.9 g，行程 0–50 mm。J2 和 J3 下限为 0 rad。TCP 为 `gripper_end`。直接解析原始 URDF 会看到额外的 `pinion_joint`。SDK 将它锁定，保留六个控制轴和两个被动夹指。
 

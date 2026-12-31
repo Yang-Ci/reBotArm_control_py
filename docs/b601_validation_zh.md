@@ -6,7 +6,9 @@
 
 ## 1. 来源和模型核验
 
-> 2026-12-31 模型更新。当前 [官方提交 6c41810](https://github.com/Seeed-Projects/reBot-DevArm/tree/6c4181072bb7d371caf1bd7dc5b5a7aa642cb342/Rebot_Arm_description) 的 [91 项清单](../urdf/source.json) 包含两份 URDF、88 个引用网格及许可证。Pinocchio 3.9.0 和 4.1.0 只读解析确认两款模型的六轴安装变换、关节范围、末端坐标系和惯量与下表版本相同。DM 新增无质量联动齿轮，并更新了夹指碰撞网格。下文的仿真、碰撞和性能记录对应原版本，未对本次更新复跑。
+> 当前 SDK 的 [模型清单](../urdf/source.json) 对应 [官方提交 be36dbe](https://github.com/Seeed-Projects/reBot-DevArm/tree/be36dbe2aa68d5bb109a75dc72ec2752ab6d0ab2/reBot_Arm_description)，包含两份 URDF、97 个引用网格和许可证。相对 `6c41810`，DM 显示网格由 36 个增至 45 个。RS 和 DM 的关节定义、连杆惯量及碰撞网格均未改变。
+>
+> 上一版 [官方提交 6c41810](https://github.com/Seeed-Projects/reBot-DevArm/tree/6c4181072bb7d371caf1bd7dc5b5a7aa642cb342/Rebot_Arm_description) 的 91 项清单包含两份 URDF、88 个引用网格及许可证。Pinocchio 3.9.0 和 4.1.0 只读解析确认两款模型的六轴安装变换、关节范围、末端坐标系和惯量与下表版本相同。DM 新增无质量联动齿轮，并更新了夹指碰撞网格。下文的性能记录对应原版本。本次更新另行核对了两款模型各 33 个姿态，并跑通了两款机型的离线运动示例。
 
 | 内容 | 本次核验基准 |
 | --- | --- |

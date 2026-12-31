@@ -26,7 +26,7 @@ def load_example(name, path):
 class ExampleModelMappingTests(unittest.TestCase):
     def models(self):
         for vendor, frame in (("RS", "gripper_end"), ("DM", "end_link")):
-            model = load_robot_model(str(ROOT / f"urdf/{vendor}/urdf/ReBot_Arm_{vendor}.urdf"))
+            model = load_robot_model(str(ROOT / f"urdf/{vendor}/urdf/reBot_Arm_{vendor}.urdf"))
             yield vendor, model, model.getFrameId(frame)
 
     def test_current_models_have_six_arm_variables_and_two_finger_variables(self):
@@ -40,7 +40,7 @@ class ExampleModelMappingTests(unittest.TestCase):
 
     def test_rs_visualizer_accepts_control_coordinates_and_keeps_pinion_meshes(self):
         example = load_example("rs_visualizer", "sim/visualizer.py")
-        path = str(ROOT / "urdf/RS/urdf/ReBot_Arm_RS.urdf")
+        path = str(ROOT / "urdf/RS/urdf/reBot_Arm_RS.urdf")
         model = load_robot_model(path)
         with patch.object(example.meshcat, "Visualizer"), patch.object(example, "MeshcatVisualizer"):
             viz = example.Visualizer(open_browser=False, urdf_path=path)
@@ -111,7 +111,7 @@ class ExampleModelMappingTests(unittest.TestCase):
 
     def test_fk_sim_rejects_invalid_optional_gripper_angles_and_wrong_counts(self):
         example = load_example("fk_sim_example", "sim/fk_sim.py")
-        model = load_robot_model(str(ROOT / "urdf/RS/urdf/ReBot_Arm_RS.urdf"))
+        model = load_robot_model(str(ROOT / "urdf/RS/urdf/reBot_Arm_RS.urdf"))
         viz = Mock(model=model)
         with patch.object(example, "Visualizer", return_value=viz), \
                 patch.object(example, "get_arm_joint_count", return_value=6), \

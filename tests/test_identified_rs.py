@@ -11,7 +11,7 @@ from reBotArm_control_py.kinematics import load_robot_model
 
 
 def test_identified_dynamics_match_export_with_native_tool_and_limits():
-    native = load_robot_model("urdf/RS/urdf/ReBot_Arm_RS.urdf")
+    native = load_robot_model("urdf/RS/urdf/reBot_Arm_RS.urdf")
     cfg = yaml.safe_load(DEFAULT_RS_IDENTIFICATION.read_text())
     source = pin.buildModelFromUrdf(str(DEFAULT_RS_IDENTIFICATION.parent / cfg["calibrated_urdf"]))
     model = load_identified_rs_model(native)
@@ -38,7 +38,7 @@ def test_custom_export_rejects_flipped_axis(tmp_path):
     export = tmp_path / "joint_dynamics.yaml"
     export.write_text(yaml.safe_dump(cfg))
     with pytest.raises(ValueError, match="joint4"):
-        load_identified_rs_model(load_robot_model("urdf/RS/urdf/ReBot_Arm_RS.urdf"), export)
+        load_identified_rs_model(load_robot_model("urdf/RS/urdf/reBot_Arm_RS.urdf"), export)
 
 
 @pytest.mark.parametrize("variant, expected", [
@@ -49,7 +49,7 @@ def test_custom_export_rejects_flipped_axis(tmp_path):
 def test_static_rs_matches_hopcan_at_drift_pose_without_changing_inertia(variant, expected):
     # Reference from hopcan make_gravity with the corresponding fit.
     q = np.radians([1.8, 25., 82., -29.5, 5., -1.45])
-    model = load_identified_rs_model(load_robot_model("urdf/RS/urdf/ReBot_Arm_RS.urdf"))
+    model = load_identified_rs_model(load_robot_model("urdf/RS/urdf/reBot_Arm_RS.urdf"))
     data = model.createData()
     mass = pin.crba(model, data, q).copy()
     gravity = load_rs_static_gravity(model, variant)
@@ -60,7 +60,7 @@ def test_static_rs_matches_hopcan_at_drift_pose_without_changing_inertia(variant
 def test_static_rs_fails_closed_on_wrong_gripper_or_changed_fit(tmp_path, monkeypatch):
     from reBotArm_control_py.dynamics import static_rs
 
-    native = load_robot_model("urdf/RS/urdf/ReBot_Arm_RS.urdf")
+    native = load_robot_model("urdf/RS/urdf/reBot_Arm_RS.urdf")
     with pytest.raises(ValueError, match="六轴"):
         load_rs_static_gravity(native)
     monkeypatch.setattr(static_rs, "DEFAULT_RS_IDENTIFICATION", tmp_path / "joint_dynamics.yaml")

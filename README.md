@@ -24,6 +24,8 @@ In RS examples 9–12, stop the arm and clear the entire return path before pres
 
 `RebotArmEndPose` retains `start()`, `move_to_ik()`, `move_to_traj()` and `end()`. Point-to-point IK now follows a synchronized, jerk-limited path checked against the floor and robot geometry. `move_to_pose()` accepts a free-orientation target with `position_only=True`. `move_linear_pose()` keeps the current orientation when RPY is omitted. Use `follow_joint_trajectory()` for explicit waypoints. A successful submission accepts a plan. Check `wait_until_idle(timeout)` for measured arrival and `last_error` for a rejection or fault. Positions are in metres, angles in radians and times in seconds.
 
+Set `hardware_yaml` in [config/rebotarm.yaml](config/rebotarm.yaml) to `rebotarm_rs.yaml` or `rebotarm_dm.yaml`. The offline example uses this selection when you omit `--arm`. Both standard models are bundled. With the simulation dependencies installed, run `python tools/sync_b601_models.py --latest` to [update both URDFs and their meshes](urdf/README.md).
+
 The following commands use only the in-memory MuJoCo drives. Run them from the repository root.
 
 ```bash
@@ -68,7 +70,7 @@ With that profile, example 12 increases damping during fast returns in the defau
 
 Use the panel or enter `on` and `off` while guiding. Example 12 sets its spring reference when you switch from OFF to ON. Crossing a joint boundary keeps the selected mode and reference. The controller blocks outward task torque at that joint and retains inward restoring torque. The panel identifies the affected joints. Check `stream.mode_events` in the same JSON file for recent switch commands and boundary changes.
 
-The current RS URDF uses measured masses and centers of mass. The model totals 6.5503 kg. Each gripper finger weighs 55.9 g and has 0–50 mm of travel. [URDF source](urdf/RS/urdf/ReBot_Arm_RS.urdf)
+The current RS URDF uses measured masses and centers of mass. The model totals 6.5503 kg. Each gripper finger weighs 55.9 g and has 0–50 mm of travel. [URDF source](urdf/RS/urdf/reBot_Arm_RS.urdf)
 
 ## RS gravity calibration
 

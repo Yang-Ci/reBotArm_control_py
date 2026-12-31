@@ -5,25 +5,30 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 import pinocchio as pin
 
-from ..kinematics.robot_model import load_robot_model
+from ..kinematics.robot_model import _resolve_urdf, load_robot_model
 
 EARTH_GRAVITY: tuple[float, float, float] = (0.0, 0.0, -9.81)
 ZERO_GRAVITY: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
-_CACHED_MODEL: pin.Model | None = None
+
+@lru_cache(maxsize=1)
+def _default_model(path: str, modified_ns: int, size: int) -> pin.Model:
+    return load_robot_model(path)
 
 
-def load_dynamics_model(urdf_path: str | None = None) -> pin.Model:
-    global _CACHED_MODEL
-    if _CACHED_MODEL is not None and urdf_path is None:
-        return _CACHED_MODEL
-    model = load_robot_model(urdf_path)
-    if urdf_path is None:
-        _CACHED_MODEL = model
-    return model
+def load_dynamics_model(urdf_path: str | Path | None = None) -> pin.Model:
+    if urdf_path is not None:
+        return load_robot_model(urdf_path)
+    # Reuse only the current profile's model, including after a URDF refresh.
+    path, _ = _resolve_urdf()
+    stat = Path(path).stat()
+    return _default_model(path, stat.st_mtime_ns, stat.st_size)
 
 
 def get_default_gravity() -> np.ndarray:
