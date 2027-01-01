@@ -250,10 +250,18 @@ def test_bundled_static_stage_is_the_same_unified_checkout(pinned_hopcan):
     if not upstream.is_dir():
         pytest.skip("Only the dynamic subdirectory is installed")
     expected = (upstream / "results/hardware_rs/rs_hw_static_plan.csv").read_bytes()
-    # The pinned pre-correction checkout differs by exactly one J3 value.
+    # Accept both the pinned checkout and the intermediate order=81 correction.
     if sha256(expected).hexdigest() == "7fe720cd6db1adc0c43b7680d00487f6ca57fbc42a88682ef31cfd64c4aefaaa":
         expected = expected.replace(b",0.32265655085633393,", b",0.38265655085633393,", 1)
+    if sha256(expected).hexdigest() == "d3c5577a63a510aec605aaef4363b3ab524283597330636df714098ffeb6b1b4":
+        expected = expected.replace(b",0.13375463722868813,", b",0.19375463722868813,", 1)
     assert rs_hopcan.verified_bytes(cal.PLAN, cal.PLAN_DIGEST) == expected
+    dm_plan = "results/hardware_dm/dm_hw_static_plan.csv"
+    if (upstream / dm_plan).is_file():
+        expected_dm = (upstream / dm_plan).read_bytes()
+        if sha256(expected_dm).hexdigest() == "c22067359c94e2e94eab3af14a51501b91dd50652e95b7761c71c1884ecd059e":
+            expected_dm = expected_dm.replace(b",0.8168577111377873,", b",0.9768577111377873,", 1)
+        assert (cal.UPSTREAM / dm_plan).read_bytes() == expected_dm
     for path in (cal.UPSTREAM / "src").rglob("*.py"):
         assert path.read_bytes() == (upstream / path.relative_to(cal.UPSTREAM)).read_bytes()
     for name in rs_hopcan.SHARED_FILES:

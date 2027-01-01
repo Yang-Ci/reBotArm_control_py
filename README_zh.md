@@ -266,7 +266,9 @@ cd ~/reBotArm_control_py
 
 **两阶段采集增益已更新。** J1～J3 的 Kp/Kd 为 120/8，J4 为 100/8，J5 为 50/5，J6 为 20/3，夹爪为 2/1。动态采集器从统一仓库的动力学子目录复制脚本和 `config/rebotRS.yaml` 到临时目录。静态、动态的模型和配置使用同一组 SHA-256，程序还会核对动态脚本和轨迹。采集增益与案例 14 输出的运行增益各自独立。更新 Hopcan 后请重新运行离线预览。
 
-静态使用[修订的 100 点计划](third_party/hopcan_static/results/hardware_rs/rs_hw_static_plan.csv)。仅第 82 个姿态（`order=81`）的 J3 增加 0.06 rad，避免反向预偏移时腕部外壳与螺钉相交。采集顺序、双向预偏移和速度不变。切换计划后请新建会话。转场及回零插值峰速 0.40 rad/s，最后接近采样点最高 0.30 rad/s。`--speed` 只改变动态轨迹倍速。
+静态使用[修订的 100 点计划](third_party/hopcan_static/results/hardware_rs/rs_hw_static_plan.csv)。第 33、82 个姿态（`order=32`、`order=81`）的 J3 各增加 0.06 rad，增大反向预偏移时腕部外壳与电机外壳、螺钉之间的间隙。采集顺序、双向预偏移和速度不变。切换计划后请新建会话。转场及回零插值峰速 0.40 rad/s，最后接近采样点最高 0.30 rad/s。`--speed` 只改变动态轨迹倍速。
+
+DM 在外部 Hopcan 仓库完成辨识。[DM 的 101 点计划](third_party/hopcan_static/results/hardware_dm/dm_hw_static_plan.csv)将 `order=93` 的 J5 增加 0.16 rad，避开从 92 前往 93 正向预偏移位时的夹爪底座干涉。请先按[离线预览说明](third_party/hopcan_static/README.md#dm-plan)检查。示例 13 仍只采集 RS。
 
 预览与采集均原样复制 Hopcan 的训练和验证 CSV。上游已移除原第 4 段折叠动作及进出过渡，避免夹爪座接近第二连杆。第 3 段结束后沿原过渡反向回到第 2 段中心，再以五次多项式衔接第 5 段。案例 13 仅在[离线处理旧记录](example/rs_training_plan.py)时排除该段。
 
@@ -320,7 +322,7 @@ git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~
 
 只适用于已校准零位、原装空夹爪的 B601-RS。静态采集使用随仓库提供的 [Hopcan 原脚本、计划和许可](third_party/hopcan_static/README.md)。请新建会话，旧 121 点会话的 `--resume` 目录不能用于本次采集。内置历史模型和本机已导出的参数不会改变。
 
-**先预览计划**，不连接 CAN。确认显示 100 个姿态及 `order=81` 的 J3 调整。`order=32` 的负向预偏移处模型间隙仅约 0.285 mm，真机采集前请核实[实际净空](docs/b601_calibration_zh.md)。计划的 `order` 为 0–99，日志使用 1–100 编号。
+**先预览计划**，不连接 CAN。确认显示 100 个姿态及 `order=32` 和 `order=81` 的 J3 调整。零位的模型间隙仅约 0.79 mm，真机采集前请核实[实际净空](docs/b601_calibration_zh.md)。计划的 `order` 为 0–99，日志使用 1–100 编号。
 
 ```bash
 cd ~/reBotArm_control_py

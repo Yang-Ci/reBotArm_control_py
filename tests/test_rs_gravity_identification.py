@@ -162,6 +162,7 @@ def test_missing_pair_stops_after_one_pass_and_resume_finishes(monkeypatch, tmp_
 @pytest.mark.parametrize("old", [
     "aa72da38df271a8805f22b0bfe25bf46139f95fccb53afdf71147922801c001e",
     "7fe720cd6db1adc0c43b7680d00487f6ca57fbc42a88682ef31cfd64c4aefaaa",
+    "d3c5577a63a510aec605aaef4363b3ab524283597330636df714098ffeb6b1b4",
 ])
 def test_legacy_session_never_starts_new_route(tmp_path, monkeypatch, old):
     (tmp_path / "session.txt").write_text(old + " fake")

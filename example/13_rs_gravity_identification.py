@@ -36,7 +36,7 @@ from reBotArm_control_py.kinematics import load_robot_model
 
 UPSTREAM = STATIC_DIR
 PLAN = UPSTREAM / "results/hardware_rs/rs_hw_static_plan.csv"
-PLAN_DIGEST = "d3c5577a63a510aec605aaef4363b3ab524283597330636df714098ffeb6b1b4"
+PLAN_DIGEST = "add9aeba27664039c5c1b951d15795283753c4234bbc596b703e65466ab3963e"
 JOINTS = [f"joint{i}" for i in range(1, 7)]
 HEADER = ["timestamp"] + [prefix + name for prefix in ("", "t_", "dir_") for name in JOINTS]
 PLAN_HEADER = ["order", "source_index"] + ["q_" + name for name in JOINTS]
@@ -451,8 +451,8 @@ def main():
         if use_static or not use_dynamic:
             verified_bytes(UPSTREAM / RS_CONFIG, SHARED_FILES[RS_CONFIG])
             print(f"Hopcan {REVISION[:7]} · 静态辨识 · 固定夹爪六轴 · 采集增益 {UPSTREAM / RS_CONFIG}")
-            print("Hopcan RS 100 个姿态 · order=81 的 J3 已增加 0.06 rad · 转场和回零插值峰速 0.40 rad/s，接近目标最高 0.30 rad/s")
-            print("RS 净空提示 · order=32（第 33 点）负向预偏移的模型间隙仅约 0.285 mm，真机采集前请核实。")
+            print("Hopcan RS 100 个姿态 · order=32 和 order=81 的 J3 各增加 0.06 rad · 转场和回零插值峰速 0.40 rad/s，接近目标最高 0.30 rad/s")
+            print("RS 净空提示 · 零位模型间隙约 0.79 mm，真机采集前请核实零位、双向接近和转场净空。")
             if preview:
                 if args.resume:
                     saved = resume_samples(args.channel, args.resume.expanduser().resolve(), routes)
