@@ -1,4 +1,4 @@
-# Keep the bytes checked by tools/sync_b601_models.py identical across platforms.
+# Preserve the file hashes listed in source.json across platforms.
 RS/urdf/reBot_Arm_RS.urdf text eol=lf
 DM/urdf/reBot_Arm_DM.urdf text eol=lf
 SOURCE_LICENSE.txt text eol=lf

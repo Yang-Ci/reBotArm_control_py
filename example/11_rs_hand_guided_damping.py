@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RS 手动拖动。笛卡尔阻尼随末端速度产生阻力。
+"""案例 11 · RS 手动拖动。笛卡尔阻尼随末端速度产生阻力。
 使用六轴流式反馈，目标为 250 Hz 发送 MIT 指令、100 Hz 更新重力和笛卡尔阻尼。
 默认与案例 9 共用 calibration/rs/interactive.yaml 选定的模型和 MIT 调参。无配置时使用
 calibration/rs/default.urdf 或内置 121 姿态模型及硬件增益。用 --urdf FILE 指定其他模型。
@@ -10,7 +10,12 @@ calibration/rs/default.urdf 或内置 121 姿态模型及硬件增益。用 --ur
 请提前备好零位承托。六轴目标均为 0°，实测均在 ±1° 内即确认并失能。
 """
 
-import rs_hand_guidance as rs
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from reBotArm_control_py._examples import rs_hand_guidance as rs
 
 
 if __name__ == "__main__":

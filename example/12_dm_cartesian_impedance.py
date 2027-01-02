@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""B601-DM 笛卡尔阻抗。默认使用隔离台架设置，禁止手拖。优先使用本机辨识，未安装时加载内置参数。
+"""案例 12 · B601-DM 笛卡尔阻抗。默认使用隔离台架设置，禁止手拖。优先使用本机辨识，未安装时加载内置参数。
 普通手动拖动请指定 --hand-guided。启动时阻抗 OFF，电机已使能并补偿重力。
 停稳后输入 on 记录弹簧参考，off 关闭阻抗，q 或关闭窗口请求回零退出。"""
 
-import rs_hand_guidance as guidance
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from reBotArm_control_py._examples import rs_hand_guidance as guidance
 
 
 if __name__ == "__main__":

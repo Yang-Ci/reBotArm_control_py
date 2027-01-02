@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RS 弹簧回位。末端位姿偏离开启阻抗时的参考位姿时，笛卡尔阻抗产生恢复力矩。
+"""案例 12 · RS 弹簧回位。末端位姿偏离开启阻抗时的参考位姿时，笛卡尔阻抗产生恢复力矩。
 使用六轴流式反馈，目标为 250 Hz 发送 MIT 指令、100 Hz 更新重力和阻抗力矩。
 
 托稳机械臂，直接启动。就绪后默认 OFF，保留重力补偿及 J3/J4 基础阻尼。
@@ -15,7 +15,12 @@ calibration/rs/default.urdf 或内置 121 姿态模型及硬件增益。用 --ur
 请提前备好零位承托。六轴目标均为 0°，实测均在 ±1° 内即确认并失能。
 """
 
-import rs_hand_guidance as rs
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from reBotArm_control_py._examples import rs_hand_guidance as rs
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ class RebotArmEndPose:
         """dt is the Cartesian sampling interval. The hardware YAML sets the servo rate.
 
         An identification is opt-in and must match the hardware profile.
-        mit_profile selects the paired calibration YAML from 14_mit_autotune.
+        mit_profile selects the paired calibration YAML from 15_mit_autotune.
         POS_VEL has no torque field. To use feedforward on DM select MIT
         explicitly. Cartesian damping uses base-aligned translation then
         rotation gains in N s/m and N m s/rad and a per-joint torque cap.

@@ -2,7 +2,7 @@
 
 两款标准模型来自 [Seeed-Projects/reBot-DevArm](https://github.com/Seeed-Projects/reBot-DevArm/tree/main/reBot_Arm_description)。仓库只存放官方命名的 `reBot_Arm_RS.urdf` 和 `reBot_Arm_DM.urdf`。SDK 加载器兼容原来的 `ReBot_Arm_*.urdf` 文件名以及 `Rebot_Arm_description` 和 `reBot_Arm_description` 两种目录拼写。[文件清单](source.json)记录来源提交和逐文件 SHA-256。[官方硬件许可证](SOURCE_LICENSE.txt)为 CERN-OHL-W-2.0。原有标定文件的出处和许可单独保留。
 
-在 [config/rebotarm.yaml](../config/rebotarm.yaml) 中选择 `hardware_yaml: "rebotarm_rs.yaml"` 或 `hardware_yaml: "rebotarm_dm.yaml"`。停止控制程序后再切换机型或更新模型，重新启动后生效。日常使用直接读取本地文件。
+在 [config/rebotarm.yaml](../config/rebotarm.yaml) 中选择 `hardware_yaml: "rebotarm_rs.yaml"` 或 `hardware_yaml: "rebotarm_dm.yaml"`。停止控制程序后再切换机型，重新启动后生效。日常使用直接读取本地文件。
 
 | 约定 | [RS](RS/urdf/reBot_Arm_RS.urdf) | [DM](DM/urdf/reBot_Arm_DM.urdf) |
 | --- | --- | --- |
@@ -23,18 +23,6 @@ SDK 调用 `load_robot_model` 将齿轮锁在零位，保留两根滑动轴，�
 
 `RS/identified` 与 `DM/identified` 中的历史标定、旧网格和 CSV 保留给原来的工具。当前运动模型只引用 [清单](source.json) 列出的资源。新版 RS 的 J1 轴心已校正。仅对可识别的完整旧模型启用旧标定兼容处理。历史重力回归仍用对应坐标系，`rebot_rs_step.urdf` 是供原关节动力学配置读取的坐标修正版。禁止把旧标定改名当作新 Hopcan 输出。
 
-## 更新和核验
+## 模型版本
 
-在 SDK 仓库根目录、已安装 Git 和项目 `simulation` 依赖的环境中执行以下命令。工具从官方 `main` 取同一提交中的两个标准 URDF、所引用的网格和许可证，在临时目录检查关节、限位、可视化、碰撞以及 Pinocchio 与 MuJoCo 的计算结果。两款都通过后才替换文件并更新清单。保留本地标定和历史网格。若轴向、惯量或 TCP 有变化，使用旧标定前应重新核对。
-
-```bash
-python tools/sync_b601_models.py --latest
-```
-
-仅核对本地文件可运行 `python tools/sync_b601_models.py --check`，无需联网。若本地已有包含清单所记提交的官方 Git 仓库，还可直接与该提交核对，无需切换分支。
-
-```bash
-python tools/sync_b601_models.py ../reBot-DevArm --check
-```
-
-可加 `--policy ../Rebot-PolicyIK` 对照相同版本的 PolicyIK 模型。指定本地官方仓库并省略 `--check` 会按清单中的提交恢复模型。
+两款标准 URDF、引用的网格和许可证随仓库分发。[来源清单](source.json) 记录了对应的官方提交和文件校验值。复制模型时请保留目录结构和相对路径。升级到其他版本时，先核对关节轴向、行程、惯量和末端坐标系，再决定能否复用已有标定。

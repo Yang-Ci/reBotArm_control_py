@@ -23,6 +23,7 @@ def _stamp():
 
 class TrialLog:
     def __init__(self, root, ctrl, args):
+        # These are the original PolicyIK log format IDs, independent of CLI filenames.
         label = "13" if ctrl.calibrating else "14"
         self.path = Path(root) / f"{_stamp()}-{ctrl.dynamics.variant}-{label}"
         self.path.mkdir(parents=True, exist_ok=False)

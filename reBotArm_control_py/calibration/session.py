@@ -61,7 +61,7 @@ class CalibrationController(MeasuredMotion):
                 profile = replace(profile, friction_scale=(0.,)*6)
             self._drive = TunedDrive(self.dynamics, self.check(profile))
         elif calibrating:
-            raise ValueError("案例 13 使用原始力矩采集，不加载调参文件")
+            raise ValueError("案例 14 使用原始力矩采集，不加载调参文件")
 
     def check(self, profile):
         return profile.checked(self.dynamics, self._arm_group, self.rebotarm.rate)
@@ -175,7 +175,7 @@ class CalibrationController(MeasuredMotion):
         q, v = super()._playback(dt)
         trial = self.trial
         # PolicyIK 13 records raw feedback under the SDK's normal motion
-        # checks. Only 14 is testing candidate compensation and gains.
+        # checks. Only MIT tuning tests candidate compensation and gains.
         if not self.calibrating and trial is not None and self._moving:
             group, j = self._arm_group, trial.axis
             tau = group.motion_feedback_torque[j]

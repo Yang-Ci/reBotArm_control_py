@@ -1,6 +1,6 @@
 """GravityCompensation — MIT 重力前馈控制器。
 
-把 ``example/9_gravity_compensation.py`` 中已验证的控制律做成可复用 API，
+把 ``example/09_gravity_compensation.py`` 中已验证的控制律做成可复用 API，
 供 demo 和外部工程（例如 Isaac Sim 关节镜像）共用同一套补偿。
 
 控制律（MIT 模式）：
@@ -55,7 +55,7 @@ DEFAULT_JOINT_DIRECTION = 1.0
 class GravityCompensation:
     """MIT 位置闭环 + 重力前馈。
 
-    参数与 ``example/9_gravity_compensation.py`` 对齐：``kp=2.0``、``kd=1.0``，
+    参数与 ``example/09_gravity_compensation.py`` 对齐：``kp=2.0``、``kd=1.0``，
     默认使用当前机型的官方重力模型。可显式指定 Hopcan 文件，仅取重力与偏置。
     """
 

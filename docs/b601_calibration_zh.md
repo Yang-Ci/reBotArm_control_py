@@ -1,12 +1,32 @@
 # B601 齿槽标定、MIT 调参与已测参数复用
 
-已有参数可以[直接运行案例 7、8、9、10、11、12](#案例-789101112-共用本机参数)或[复测案例 15](#用现有参数复测案例-15)。重新采集请看[从头采集并复测 15](#从头采集并复测-15)和[取消、回零与保持](#取消回零与保持)。
+已有参数可以[直接运行案例 7、8、9、10、11、12](#案例-789101112-共用本机参数)或[复测案例 18](#用现有参数复测案例-18)。重新采集请看[从头采集并复测 18](#从头采集并复测-18)和[取消、回零与保持](#取消回零与保持)。
 
-下文以 **B601-RS、原装空夹爪、250 Hz** 为例。动态训练路线已排除曾发生自碰的第 4 段及两侧过渡。每台手臂的辨识和调参结果保存在本地 `calibration/` 下，不随 Git 分发。
+## 案例 14 和 15 自动选择机型
+
+在 [config/rebotarm.yaml](../config/rebotarm.yaml) 中选择 `hardware_yaml`。**案例 14、15 默认连接真机，检查通过后将使能并自动运动。** 两者自动使用 MIT，保留其他案例的控制模式。两款机型使用相同命令，辨识与标定结果按机型保存在本地 `calibration/` 下，不随 Git 分发。
+
+| 选择的硬件配置 | 标定频率 | 案例 14 默认读取案例 13 的两阶段辨识结果 |
+|---|---|---|
+| `rebotarm_rs.yaml` | 250 Hz | `calibration/rs/ReBot_Arm_RS_identified.urdf` |
+| `rebotarm_dm.yaml` | 200 Hz | `calibration/dm/ReBot_Arm_DM_identified.urdf` |
+
+先完成对应机型的案例 13，参见 [DM 采集](b601_hardware_zh.md#dm-参数辨识)或 [RS 采集](#从头采集并复测-18)。使用默认输出路径后，以下命令加了 `--check-only`，只检查模型、进场、扫动及回零路径。程序打印选中的机型、频率、输入和输出路径，不会连接设备或生成标定文件。
+
+```bash
+uv run --frozen --python 3.11 python example/14_ripple_calibrate.py --check-only
+uv run --frozen --python 3.11 python example/15_mit_autotune.py --check-only
+```
+
+**真机运行时，去掉对应命令的 `--check-only` 即可，原有 `--real` 也可继续使用。** 先核对机型、模型、零位、空载夹爪和运动空间，逐项执行。14 实测成功后在输入模型旁生成 `*.ripple.urdf`。15 自动选择该文件，实测成功后输出 `*.ripple.mit.yaml`。没有齿槽文件时，15 使用案例 13 的原始辨识 URDF，做双速摩擦校验和增益调参，输出 `*.mit.yaml`。如果要做齿槽补偿，请先完成 14，再检查 15 打印的输入文件。
+
+指定其他输出前缀或使用外部 Hopcan 结果时，用 `--identified-urdf` 选择本机文件。模型缺失或不匹配时会在连接前停止。脚本不会从日志或其他机型的目录挑选参数。`--arm rs`、`--arm dm` 可临时覆盖全局选择，`--config` 使用指定硬件文件及其频率。原有的 `--control-mode mit` 仍可用。
+
+已有 PolicyIK 结果可用 16 导入。两款机型都可直接运行 17、18 绘图，无需先标定。下文的参数复用与自定义文件名示例以 **B601-RS、原装空夹爪、250 Hz** 为例。RS 动态训练路线已排除曾发生自碰的第 4 段及两侧过渡。
 
 ## 案例 7、8、9、10、11、12 共用本机参数
 
-在 `calibration/rs/interactive.yaml` 中选择同一次采集的模型和增益文件。RS MIT 模式下，案例 14 绕圈和 15 画矩形也默认读取这份配置。相对路径以配置所在目录为准。下例假设采集时选择了输出前缀 `calibration/rs/rs_run01`。
+在 `calibration/rs/interactive.yaml` 中选择同一次采集的模型和增益文件。RS MIT 模式下，案例 17 绕圈和 18 画矩形也默认读取这份配置。相对路径以配置所在目录为准。下例假设采集时选择了输出前缀 `calibration/rs/rs_run01`。
 
 ```yaml
 identified_urdf: rs_run01.ripple.urdf
@@ -21,9 +41,9 @@ RS 六轴 MIT 模式下，案例 9、10、11、12 即使没有做过本机辨识
 
 | 案例 | 启动命令 | 操作 |
 |---|---|---|
-| 7 点到点 IK | `uv run python example/7_arm_ik_control.py` | 输入 `x y z [roll pitch yaw]` |
-| 8 笛卡尔轨迹 | `uv run python example/8_arm_traj_control.py` | 输入 `x y z [roll pitch yaw [duration]]`，默认 2 秒 |
-| 9 重力补偿 | `uv run python example/9_gravity_compensation.py` | `tau` 查看六轴重力前馈，`hold` 保持当前姿态，`guide` 恢复拖动 |
+| 7 点到点 IK | `uv run python example/07_ik_control.py` | 输入 `x y z [roll pitch yaw]` |
+| 8 笛卡尔轨迹 | `uv run python example/08_ik_trajectory.py` | 输入 `x y z [roll pitch yaw [duration]]`，默认 2 秒 |
+| 9 重力补偿 | `uv run python example/09_gravity_compensation.py` | `tau` 查看六轴重力前馈，`hold` 保持当前姿态，`guide` 恢复拖动 |
 | 10 速度锁止 | `uv run python example/10_gravity_compensation_lock.py` | 推动时跟随，停稳后锁住，`state` 查看锁止状态和当前力矩 |
 | 11 笛卡尔阻尼 | `uv run python example/11_rs_hand_guided_damping.py` | 就绪后可在手拖中输入 `on` 或 `off` 切换阻尼 |
 | 12 笛卡尔阻抗 | `uv run python example/12_rs_cartesian_impedance.py` | 从 OFF 切到 ON 时记录当下姿态，先 `off` 再 `on` 可重新设点 |
@@ -63,7 +83,7 @@ RS 案例 11、12 使能前后读取位置寄存器完成接管。启动渐入�
 - **斜向回弹**时，若末端水平接近弹簧点并向上运动，`mass` 模式会根据水平距离、接近速度和上升速度增加 Z 向阻尼。控制器还从同一次惯量计算中取出 `J_xyz M⁻¹ J_xyzᵀ` 的 Z 行，估算当前水平弹簧和阻尼合力造成的向上加速度。只有估计向上时才再增加制动。两项均随上升或水平接近的停止而归零，Z 向阻尼总增益仍不超过面板固定增益的两倍。
 - **力矩分配**沿用原有附加力矩上限。只有合成请求超出额度、且 Z 向合力确实在制动时，才从已有制动力中优先保留一部分。姿态项仍最多预留上限的一半，斜向制动项最多预留四分之一。剩余请求按统一比例分配，不重复叠加阻尼。
 - 两种模式都在 J3、J4 参考角附近加强关节弹簧。附加回拉的设计峰值取该轴的 `fc × friction_scale`，方向指向参考角，误差为零时回拉归零。持续拉住不会累积力矩。关闭六轴关节弹簧后，附加关节回拉和关节阻尼也随之退出，末端阻抗仍生效。
-- **J3 低速摩擦**只在 `mass` 模式且关节弹簧开启时做额外修正。只有 J3 正朝参考角运动，且原摩擦补偿允许助力时，才会增加补偿。低速增量最多为 J3 的 `fc × friction_scale` 的 30%，仍受当前回拉力矩和剩余力矩额度约束。30% 是根据案例 14 的低速摩擦峰记录选取的算法系数。调参文件只保存摩擦倍率，运行时不扫描历史日志。随着速度升高，增量按 0.12 rad/s 的速度尺度平滑衰减，接近静止时也归零。
+- **J3 低速摩擦**只在 `mass` 模式且关节弹簧开启时做额外修正。只有 J3 正朝参考角运动，且原摩擦补偿允许助力时，才会增加补偿。低速增量最多为 J3 的 `fc × friction_scale` 的 30%，仍受当前回拉力矩和剩余力矩额度约束。30% 是根据案例 15 的低速摩擦峰记录选取的算法系数。调参文件只保存摩擦倍率，运行时不扫描历史日志。随着速度升高，增量按 0.12 rad/s 的速度尺度平滑衰减，接近静止时也归零。
 - **J3、J4 到位**时，`mass` 模式同时看末端偏差和各自的角差。两轴的角差可能互相抵消，使末端已接近目标。只要某轴的弹簧力矩相对该轴的摩擦仍较大，就减小齿槽同向时的回拉削减，并在该轴向参考角移动时减少额外制动。接近参考角并减速时，逐步减弱滑动助力，保留低速制动。静止时滑动助力和制动均为零，齿槽补偿仍按实测角度计算。没有延时加力、积分或重设弹簧点。
 
 低速过渡参考 [Trossen Arm 的分轴摩擦模型](https://github.com/TrossenRobotics/trossen_arm/blob/main/docs/getting_started/configuration.rst#L245-L283)，水平与垂直方向的耦合计算参考 [robosuite 的操作空间矩阵](https://github.com/ARISE-Initiative/robosuite/blob/master/robosuite/utils/control_utils.py#L44-L83)，力矩分配参考 [TSID 的任务权重和执行器约束](https://github.com/stack-of-tasks/tsid/blob/devel/exercizes/tsid_manipulator.py#L40-L64)。本例复用本机的辨识参数和现有矩阵运算，不依赖这些项目。
@@ -97,20 +117,20 @@ RS 案例 11、12 使能前后读取位置寄存器完成接管。启动渐入�
 
 回零记录中，`home.feedback_window_s` 给出最后检查的一组反馈里，最早和最晚采样相对首组零位指令发完的秒数。`home.zero_wait_s` 记录从发完首组零位指令到最后一组指令写完的时间，可能包含处理延迟。`home.rate_hz` 是设定频率，`home.mean_send_hz` 是根据首末两组六轴指令写完的时间和发送组数计算的平均频率。它不代表反馈更新频率或电机内部控制频率。
 
-案例 11、12 在六轴使能和反馈均确认后，若在启动渐入期间收到 Ctrl+C，会完成渐入或启动暂停的稳定交接，跳过拖动并尝试回零。画图案例 14、15 在真机接管后的轨迹预演期间也响应 Ctrl+C。显式指定 `--no-home` 时仍跳过回零。
+案例 11、12 在六轴使能和反馈均确认后，若在启动渐入期间收到 Ctrl+C，会完成渐入或启动暂停的稳定交接，跳过拖动并尝试回零。画图案例 17、18 在真机接管后的轨迹预演期间也响应 Ctrl+C。显式指定 `--no-home` 时仍跳过回零。
 
 回零期间再次按 Ctrl+C 或未确认到位时，如果控制和反馈正常，按提示在回程清空后输入 `q` 重试，或在可靠承托后输入 `disable` 失能。故障和温控仍由原保护流程处理。Ctrl+C 不能代替硬件急停。
 
 案例 9、10 退出后分别写入 `logs/b601_gravity/*-guide9.json`、`logs/b601_gravity/*-guide10.json`，案例 11、12 在输出文件旁写入同名 `.home.json`。查看 `home_confirmed` 和 `home` 下的 `zero_sent`、`measured_rad`、`zero_wait_s` 可区分零位指令、实际读数和等待时间。`home_issue` 记录最近一次未确认的原因，重试成功后仍会保留。案例 9、10 还记录最近 32 次支撑状态变化。案例 10 的 `velocity_lock` 中，`send` 和 `update` 分别统计拖动时的发送频率和锁止更新频率，`events` 保留最近 64 次状态变化及当时的速度、关节角。离线检查不写会话记录。
 
-## 用现有参数复测案例 15
+## 用现有参数复测案例 18
 
-同一终端先执行离线检查。案例 15 默认加载上节选定的配套参数，检查从零位出发的进场、正面与水平面两组方形、转场和回零。没有 `interactive.yaml` 时沿用标称动力学和硬件增益。
+同一终端先执行离线检查。案例 18 默认加载上节选定的配套参数，检查从零位出发的进场、正面与水平面两组方形、转场和回零。没有 `interactive.yaml` 时沿用标称动力学和硬件增益。
 
 ```bash
 cd ~/reBotArm_control_py
 PY=.venv-b601/bin/python
-"$PY" example/15_cartesian_square_lin.py --arm rs --policyik-full --check-only
+"$PY" example/18_cartesian_square_lin.py --arm rs --policyik-full --check-only
 ```
 
 使用上面示例中的 250 Hz 融合辨识与调参文件时，确认启动信息显示 `B601-RS MIT 250 Hz`、`rs-fused`、两份文件的摘要和六轴 Kp/Kd。请与自己的标定记录核对。若看到 `动力学采用标称模型`，说明本次没有加载辨识参数。
@@ -120,22 +140,22 @@ PY=.venv-b601/bin/python
 现场条件满足后，单独执行以下一条。
 
 ```bash
-"$PY" example/15_cartesian_square_lin.py --arm rs --policyik-full --real
+"$PY" example/18_cartesian_square_lin.py --arm rs --policyik-full --real
 ```
 
 正常结束时终端显示 `完成，控制器已退出。`。确认设备静止、失能后，查看 `logs/b601_shapes/` 同名 CSV 和 `.status.json`。正常状态为 `result = completed`、`reason = null`，末段为 `HOME`。状态文件还包括模型与调参摘要、实际生效的参数 `tuned_mit`、各轴错相标记 `ripple_muted`。CSV 中 `friction_nm_*`、`ripple_nm_*`、`host_kd_nm_*`、`ripple_guard_*` 分别为摩擦前馈、齿槽前馈、主机附加阻尼和相位保护比例。
 
-完整的定尖、摆动及两面画圆沿用本仓库原有的 `14_tcp_point_orbit.py`。该文件对应 PolicyIK 的案例 12。先检查，确认同一套设备状态和空间后再将末尾的 `--check-only` 改为 `--real`。
+完整的定尖、摆动及两面画圆沿用本仓库原有的 `17_tcp_point_orbit.py`。该文件对应 PolicyIK 的案例 12。先检查，确认同一套设备状态和空间后再将末尾的 `--check-only` 改为 `--real`。
 
 ```bash
-"$PY" example/14_tcp_point_orbit.py --arm rs --policyik-full --check-only
+"$PY" example/17_tcp_point_orbit.py --arm rs --policyik-full --check-only
 ```
 
-## 从头采集并复测 15
+## 从头采集并复测 18
 
 以下命令用于本机 B601-RS、原装空夹爪、`can0`。所有输出都使用新前缀，旧参数保留。再次重采时更换 `FIT`。分步执行，每步先看退出结果，不要把真机命令串起来。
 
-**四项重采分三次启动。** `--all` 只包含前两项。第三、四项分别由本仓库的齿槽和调参程序采集。案例 15 仅用于复测。
+**四项重采分三次启动。** `--all` 只包含前两项。第三、四项分别由本仓库的齿槽和调参程序采集。案例 18 仅用于复测。
 
 前两项均使用 [Hopcan 统一仓库 b7fda9b](https://github.com/hopcan/Parameter-Identification/tree/b7fda9b10dbfb496b41e1b132d32cc1034b23375) 的 RS 六轴固定夹爪模型和 MIT 采集配置。静态脚本随本仓库提供，动态脚本从 `~/hopcan-b601` 读取。[静态计划](../third_party/hopcan_static/results/hardware_rs/rs_hw_static_plan.csv) 沿用 Hopcan 的 100 点顺序。`order=32`（第 33 点）的 J3 从 0.13375464 调到 0.19375464 rad，`order=81`（第 82 点）的 J3 从 0.32265655 调到 0.38265655 rad。双向预偏移仍为 ±0.10 rad，按关节限位内缩 0.06 rad 裁剪。转场及回零插值峰速 0.40 rad/s，最后接近目标最高 0.30 rad/s。失能前 Hopcan 驱动另有原有的约 3 秒收尾指令，RS 的 J3、J4 目标分别为 +0.30、+0.10 rad。计划摘要已改变，请新建会话，旧会话不能续接。原有 `interactive.yaml` 和调参文件不参与这两项采集。
 
@@ -165,7 +185,7 @@ FIT=calibration/rs/rs_run01
 
 ### 2. 采集新静态和动态数据
 
-**续采时沿用原会话。** 仅在机械臂、零位、夹爪及负载配置均未改变时，使用上次终端打印的 `--resume` 命令。补齐静态数据、完成动态训练和验证、导出 NPZ 和 URDF 后流程停止。第 3、4 项及案例 15 需单独运行。
+**续采时沿用原会话。** 仅在机械臂、零位、夹爪及负载配置均未改变时，使用上次终端打印的 `--resume` 命令。补齐静态数据、完成动态训练和验证、导出 NPZ 和 URDF 后流程停止。第 3、4 项及案例 18 需单独运行。
 
 按[现场条件](b601_shapes_zh.md#rs-从头采集和试机)和 [Seeed 操作说明](https://wiki.seeedstudio.com/rebot_arm_b601_rs_policyik/)确认固定、零位、独立承托、硬件急停和全程净空。动态段 J3 最大约 172°。**Hopcan 采集器直接控电机，不经过本 SDK 的运动与连续温度保护。批间失能或冷却后可能自动再使能。** 如需从头采集，换用新的 `FIT` 前缀后运行下方交互命令。正在续采时不要另开此命令。
 
@@ -195,46 +215,46 @@ FIT=calibration/rs/rs_run01
 
 ### 3. 逐项采集齿槽、调参和画方形
 
-先用本步的 `--check-only` 核对新模型和路径。**加 `--real` 会立即使能并自动运动。** 确认现场条件后单独执行对应的真机命令。确认本步正常退出且输出文件可用，再做下一步。
+先用本步的 `--check-only` 核对新模型和路径。**14、15 默认运行真机，18 需要显式添加 `--real` 才会连接真机。** 确认现场条件后单独执行对应的真机命令。确认本步正常退出且输出文件可用，再做下一步。
 
 #### 第 3 项　六轴齿槽标定
 
-默认 6°/s，输出 `$FIT.ripple.urdf`。案例 13 记录电机原始速度，正扫取正速度、反扫取负速度，再做双向拟合。按 `--joints` 指定的顺序逐轴采集，重复的关节只采一次。中途退出后，缺少完整正反扫的关节需要重采。
+默认 6°/s，输出 `$FIT.ripple.urdf`。案例 14 记录电机原始速度，正扫取正速度、反扫取负速度，再做双向拟合。按 `--joints` 指定的顺序逐轴采集，重复的关节只采一次。中途退出后，缺少完整正反扫的关节需要重采。
 
 ```bash
-"$PY" example/13_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" --check-only
+"$PY" example/14_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" --check-only
 ```
 
 第 3 项真机采集
 
 ```bash
-"$PY" example/13_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" --real
+"$PY" example/14_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf"
 ```
 
 #### 第 4 项　摩擦、齿槽和 MIT 增益调参
 
-输出与新 URDF 绑定的 `$FIT.ripple.mit.yaml`。只有案例 14 的调参试探会检查单帧速度、力矩幅值和相邻帧力矩变化。速度绝对值超过 `max(25°/s, 2.8 × 本段扫速)` 时中止。报错显示的是电机反馈值。两个案例均保留 SDK 的关节、驱动速度、力矩指令、碰撞、温度和反馈检查。
+输出与新 URDF 绑定的 `$FIT.ripple.mit.yaml`。只有案例 15 的调参试探会检查单帧速度、力矩幅值和相邻帧力矩变化。速度绝对值超过 `max(25°/s, 2.8 × 本段扫速)` 时中止。报错显示的是电机反馈值。两个案例均保留 SDK 的关节、驱动速度、力矩指令、碰撞、温度和反馈检查。
 
 ```bash
-"$PY" example/14_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf" --check-only
+"$PY" example/15_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf" --check-only
 ```
 
 第 4 项真机采集
 
 ```bash
-"$PY" example/14_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf" --real
+"$PY" example/15_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf"
 ```
 
-#### 案例 15 复测
+#### 案例 18 复测
 
 用这一轮配对的两个文件跑两面 160 mm 方形。水平面 TCP 高度 80 mm，确认夹爪、桌面和转场净空。
 
 ```bash
-"$PY" example/15_cartesian_square_lin.py --arm rs --policyik-full \
+"$PY" example/18_cartesian_square_lin.py --arm rs --policyik-full \
   --identified-urdf "$FIT.ripple.urdf" --mit-profile "$FIT.ripple.mit.yaml" --check-only
 ```
 
-案例 15 复测时，核对本轮模型和调参摘要、现场净空后再把最后的 `--check-only` 换成 `--real`。要让今后的绕圈、画矩形和案例 7～12 默认使用这组新参数，请同时更新 `interactive.yaml` 中的两个文件名。
+案例 18 复测时，核对本轮模型和调参摘要、现场净空后再把最后的 `--check-only` 换成 `--real`。要让今后的绕圈、画矩形和案例 7～12 默认使用这组新参数，请同时更新 `interactive.yaml` 中的两个文件名。
 
 ## 取消、回零与保持
 
@@ -250,7 +270,7 @@ FIT=calibration/rs/rs_run01
 导入完成后检查生成的 `*.policyik.urdf` 和 `*.policyik.mit.yaml`。要让示例自动使用这对文件，请将两者路径写入[本机配置](#案例-789101112-共用本机参数)。
 
 - `--policyik-full` 只选择动作。手动指定已有参数时，将 `--identified-urdf` 和 `--mit-profile` 一起传入。只指定 URDF 时使用硬件增益。模型和调参文件通过完整 SHA-256 绑定，不需要 `--identified-npz`。
-- 本仓库负责硬件连接、轨迹规划、到位修正、保护与断开。调参文件只包含案例 13、14 相关参数和匹配信息。总线配置、夹爪设置、全局积分策略沿用本仓库。主机按参考速度和反馈帧年龄补偿齿槽相位，接管时在 0.10 秒内平滑引入齿槽项。原有力矩保护继续生效。
+- 本仓库负责硬件连接、轨迹规划、到位修正、保护与断开。调参文件只包含案例 14、15 相关参数和匹配信息。总线配置、夹爪设置、全局积分策略沿用本仓库。主机按参考速度和反馈帧年龄补偿齿槽相位，接管时在 0.10 秒内平滑引入齿槽项。原有力矩保护继续生效。
 - 完成最后一帧主臂和夹爪写入后，控制器才通知等待方到位。正常退出时等待正在写入的保持帧结束再断开。写入失败、温度保护、Ctrl+C 或外部停止仍会记录异常。控制异常时案例不会再发回零动作。**失能后有下落风险，Ctrl+C 不能替代独立急停。**
 
 ## 已经跑过其他本地 PolicyIK 标定
@@ -262,7 +282,7 @@ cd ~/reBotArm_control_py
 PY=.venv-b601/bin/python
 FIT=calibration/rs/rs_run01
 SRC=../Rebot-PolicyIK/config/rebotarm_rs.yaml
-"$PY" example/import_policyik_calibration.py --source-config "$SRC" --identified-urdf "$FIT.urdf"
+"$PY" example/16_import_policyik_calibration.py --source-config "$SRC" --identified-urdf "$FIT.urdf"
 ```
 
 另存时加 `--apply`。默认以 `$FIT.policyik` 为前缀。相同内容可重复核对，已有不同内容时换用 `--output-prefix`。更换设备、零点、负载或夹爪后需复核适用性。文件匹配本身无法证明机械状态未变化。
@@ -271,18 +291,18 @@ SRC=../Rebot-PolicyIK/config/rebotarm_rs.yaml
 
 | 脚本 | 输入 | 产物 |
 | --- | --- | --- |
-| [13_rs_gravity_identification.py](../example/13_rs_gravity_identification.py) | 原始静态和动态记录 | [融合辨识文件](b601_shapes_zh.md#rs-从头采集和试机) |
-| [13_ripple_calibrate.py](../example/13_ripple_calibrate.py) | 本机原始融合 URDF | `*.ripple.urdf` |
-| [14_mit_autotune.py](../example/14_mit_autotune.py) | 含谐波的 URDF | `*.ripple.mit.yaml` |
-| [15_cartesian_square_lin.py](../example/15_cartesian_square_lin.py) | 同一对 URDF、YAML | 两面方形轨迹、CSV 和状态文件 |
+| [13_rs_gravity_identification.py](../example/13_rs_gravity_identification.py) · [13_dm_gravity_identification.py](../example/13_dm_gravity_identification.py) | 原始静态和动态记录 | [RS 融合辨识文件](b601_shapes_zh.md#rs-从头采集和试机) · [DM 两阶段辨识文件](b601_hardware_zh.md#dm-参数辨识) |
+| [14_ripple_calibrate.py](../example/14_ripple_calibrate.py) | 本机原始融合 URDF | `*.ripple.urdf` |
+| [15_mit_autotune.py](../example/15_mit_autotune.py) | 含谐波的 URDF | `*.ripple.mit.yaml` |
+| [18_cartesian_square_lin.py](../example/18_cartesian_square_lin.py) | 同一对 URDF、YAML | 两面方形轨迹、CSV 和状态文件 |
 
 ### 只继续调参
 
-下面以前一节导入的 `rs_run01.policyik` 为例，无需重做静态、动态或齿槽采集。以下命令只检查后续流程。仅在确实需要重新测量、已核对全部扫动空间时，单独把 `--check-only` 改为 `--real`。新结果默认另存为 `$P.retuned.mit.yaml`，仍与 `$P.urdf` 配套。
+下面以前一节导入的 `rs_run01.policyik` 为例，无需重做静态、动态或齿槽采集。以下命令只检查后续流程。仅在确实需要重新测量、已核对全部扫动空间时，去掉 `--check-only`。新结果默认另存为 `$P.retuned.mit.yaml`，仍与 `$P.urdf` 配套。
 
 ```bash
 P=calibration/rs/rs_run01.policyik
-"$PY" example/14_mit_autotune.py --arm rs --identified-urdf "$P.urdf" \
+"$PY" example/15_mit_autotune.py --arm rs --identified-urdf "$P.urdf" \
   --mit-profile "$P.mit.yaml" --check-only
 ```
 
@@ -290,38 +310,40 @@ P=calibration/rs/rs_run01.policyik
 - 阶段 1 只计算 24 个代表姿态上的等效惯量和力臂。融合辨识模型已经计入转子贡献。只读初值用 `--offline-only`。配合 `--apply` 可单独输出 `*.initial.mit.yaml`，所选轴需全部具备可用的离线估算。离线初值没有经过实机寻优。
 - 阶段 2A 在进场前关闭所选轴的齿槽补偿和提前量，按轴采集 15°/s 基线。根据实测响应按 0.25、0.50、0.75、1.00 分档试探。按谐波求倍率，按轴估计 0 至 5 ms 提前量。弱响应或错相时停止升档。再用 6°/s 慢扫和中速记录估计摩擦。没有明显齿槽项时，采用 6 与 20°/s 双速复核。
 - 阶段 2B 比较可用基线、惯量初值、联动 Kp/Kd 候选及单独 Kd 候选。用编码器残差、跟踪滞后及高频颤振评分。当前增益可比较时，改善超过 5% 才替换。J1～J3 默认 8 与 15°/s，J5 可用时为 12 与 28°/s。其他轴为中速。`--single-speed` 仅比较中速，`--from-current` 只从可用的当前值出发。
-- 对上表这套模型，六轴均可进入 2A。J1 当前阻尼高于估算窗口，2B 从 105/8 开始比较。J5 的初始增益没有符合窗口的舍入阻尼，J6 的等效惯量低于估算下限，2B 保留这两轴原值。`--from-current` 会同时跳过 J1。这些规则用于后续调参，直接跑案例 15 仍使用表中六轴参数。
+- 对上表这套模型，六轴均可进入 2A。J1 当前阻尼高于估算窗口，2B 从 105/8 开始比较。J5 的初始增益没有符合窗口的舍入阻尼，J6 的等效惯量低于估算下限，2B 保留这两轴原值。`--from-current` 会同时跳过 J1。这些规则用于后续调参，直接跑案例 18 仍使用表中六轴参数。
 
-### 从现有静态和动态辨识结果重新采集 13、14
+### 从现有静态和动态辨识结果重新采集 14、15
 
-第一步先检查 13。原始辨识不会被覆盖。
+第一步先检查案例 14。原始辨识不会被覆盖。
 
 ```bash
 FIT=calibration/rs/rs_run01
-"$PY" example/13_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" --check-only
+"$PY" example/14_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" --check-only
 ```
 
-13 从当前姿态进入关节基准 [0, 45, 60, 0, 0, 0]°。J2、J3 在基准两侧各扫 20°，其他轴各扫 30°，默认速度 6°/s。确认现场符合条件后，可将末尾的 `--check-only` 换为 `--real`。有效正反样本、谐波幅值、相位一致性、拟合优度与两向残差均需通过复核。任何选中轴失败时保留原文件。
+案例 14 从当前姿态进入关节基准 [0, 45, 60, 0, 0, 0]°。J2、J3 在基准两侧各扫 20°，其他轴各扫 30°，默认速度 6°/s。确认现场符合条件后，去掉末尾的 `--check-only` 即可启动真机。有效正反样本、谐波幅值、相位一致性、拟合优度与两向残差均需通过复核。任何选中轴失败时保留原文件。
 
-第二步等待 13 正常退出，核对新模型后再检查 14。
+第二步等待案例 14 正常退出，核对新模型后再检查案例 15。
 
 ```bash
-"$PY" example/14_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf" --check-only
+"$PY" example/15_mit_autotune.py --arm rs --identified-urdf "$FIT.ripple.urdf" --check-only
 ```
 
-核对基准、各轴幅度、速度和参与寻优的关节后，按需改用 `--real`。14 新生成的文件是 `$FIT.ripple.mit.yaml`。之后按第一节复测时把 `P` 改为 `$FIT.ripple`。
+核对基准、各轴幅度、速度和参与寻优的关节后，按需去掉 `--check-only` 运行真机。案例 15 新生成的文件是 `$FIT.ripple.mit.yaml`。之后按第一节复测时把 `P` 改为 `$FIT.ripple`。
 
 ### 日志与恢复
 
-两个新标定程序均默认离线，只有显式 `--real` 会自动使能。单独使用 `--dry-run` 不运动。**同时指定 `--real --dry-run` 仍会运动**，只跳过参数发布。
+14、15 默认自动使能并运动。离线检查使用 `--check-only`。单独使用 `--dry-run`、`--start-deg`、14 的 `--refit` 或 15 的 `--offline-only` 都不会连接设备。**同时指定 `--real --dry-run` 仍会运动**，只跳过参数发布。
 
 每轮真机采集单独存入 `logs/b601_calibration/`。CSV 记录反馈序号、参考与反馈时刻、位置、速度、力矩、重力项及补偿分量。拟合排除重复帧，将参考角对齐到反馈时刻。`events.jsonl` 记录试探和取舍，`status.json` 记录执行结果。只有正常回零、断开并通过回读后才发布新参数。再次写同名派生文件会备份旧版本，默认保留备份。
 
-13 的完整双向记录可离线复算。把变量 `RUN` 指向本仓库该次 13 的日志目录，可用 `--joints` 选择已完成的关节。请勿将接触、卡滞或零点变化后的记录用于标定。
+案例 14 和 15 保留了 PolicyIK 原有的日志编号。目录名末尾和元数据的 `example` 字段分别沿用 13 和 14，以便读取已有记录。
+
+案例 14 的完整双向记录可离线复算。把变量 `RUN` 指向本次齿槽标定的日志目录，可用 `--joints` 选择已完成的关节。请勿将接触、卡滞或零点变化后的记录用于标定。
 
 ```bash
-"$PY" example/13_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" \
+"$PY" example/14_ripple_calibrate.py --arm rs --identified-urdf "$FIT.urdf" \
   --refit "$RUN" --output "$FIT.refit.urdf"
 ```
 
-程序采用本仓库控制器，参考 [Rebot-PolicyIK 13](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/13_ripple_calibrate.py)、[14](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/14_mit_autotune.py)。兼容的 B601-DM Hopcan 固定夹爪辨识文件需选择 `--arm dm --control-mode mit`，默认 200 Hz。请使用对应设备参数。
+程序采用本仓库控制器，参考 [Rebot-PolicyIK 13](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/13_ripple_calibrate.py)、[14](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/14_mit_autotune.py)。切换到 DM 时请确认使用对应设备的辨识结果，参见[自动选择机型](#案例-14-和-15-自动选择机型)。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""案例 10 · 使用与案例 9 相同的 RS 辨识、调参和回零，保留末端速度锁止。
+"""案例 10 · 使用与案例 09 相同的 RS 辨识、调参和回零，保留末端速度锁止。
 
     uv run python example/10_gravity_compensation_lock.py
 
@@ -21,8 +21,8 @@ import pinocchio as pin
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from example import b601_guidance
-from example.rs_guidance_stream import Cadence
+from reBotArm_control_py._examples import b601_guidance
+from reBotArm_control_py._examples.rs_guidance_stream import Cadence
 from reBotArm_control_py.actuator import RebotArm, load_gravity_compensation_config
 from reBotArm_control_py.controllers import GravityCompensation
 from reBotArm_control_py.controllers.hand_guiding import PolicyIKHandGuiding

@@ -1,6 +1,6 @@
 # B601 运动控制与外部辨识使用手册
 
-适用于 B601-RS 和 B601-DM。第一步建议运行下面的内存仿真，然后阅读[离线验证记录](b601_validation_zh.md)和[模型来源](../urdf/README.md)。本次开发没有接入任何机械臂。所有运动数据均来自仿真，辨识验证还使用了 Hopcan 已存档的测量记录。
+适用于 B601-RS 和 B601-DM。首次使用请先运行[离线示例](../example/23_sim_b601_motion.py)，再查看[模型来源](../urdf/README.md)与[硬件说明](b601_hardware_zh.md)。
 
 ## 三个仓库如何配合
 
@@ -34,7 +34,7 @@ RebotArmEndPose
 
 集成时主要核对四件事。几何坐标要一致，工具质量只计一次，重力与独立偏置不能重复叠加，报文要能表达选定的补偿。仿真共用控制器，驱动器内部响应、总线负载和实机机械特性仍要另测。
 
-要复现 PolicyIK 的正面画圆、定尖绕点、水平与竖直矩形，请先读[案例 14、15 试机步骤](b601_shapes_zh.md)。默认只离线检查，`--sim` 可带反馈运行，`--real` 会接管并自动运动。
+要复现 PolicyIK 的正面画圆、定尖绕点、水平与竖直矩形，请先读[案例 17、18 试机步骤](b601_shapes_zh.md)。默认只离线检查，`--sim` 可带反馈运行，`--real` 会接管并自动运动。
 
 ## 1. 从源码运行
 
@@ -42,18 +42,18 @@ RebotArmEndPose
 
 ```bash
 export UV_PROJECT_ENVIRONMENT="$PWD/.venv-b601"
-uv sync --frozen --python 3.11 --extra simulation --extra identification --extra test
+uv sync --frozen --python 3.11 --extra simulation --extra identification
 PY="$UV_PROJECT_ENVIRONMENT/bin/python"
-"$PY" -m example.sim.b601_motion --arm rs
-"$PY" -m example.sim.b601_motion --arm dm
-"$PY" -m example.sim.b601_motion --arm dm --mode mit
+"$PY" example/23_sim_b601_motion.py --arm rs
+"$PY" example/23_sim_b601_motion.py --arm dm
+"$PY" example/23_sim_b601_motion.py --arm dm --mode mit
 ```
 
-[这个示例](../example/sim/b601_motion.py)包含原有的 IK、原位姿轨迹、新增的点到点、姿态变化直线、固定姿态直线、运动中换目标和连续关节路点。它以 `SimulatedArm` 代替物理接口。每次 `sim.step()` 调用一次真实 SDK 控制回调，再积分 MuJoCo。没有后台时钟，必须主动推进才能到位。示例会校验完成状态，失败会抛出异常。
+[这个示例](../example/23_sim_b601_motion.py)包含原有的 IK、原位姿轨迹、新增的点到点、姿态变化直线、固定姿态直线、运动中换目标和连续关节路点。它以 `SimulatedArm` 代替物理接口。每次 `sim.step()` 调用一次真实 SDK 控制回调，再积分 MuJoCo。没有后台时钟，必须主动推进才能到位。示例会校验完成状态，失败会抛出异常。
 
-- 运行 SDK 本身无需安装 Hopcan、PolicyIK、PyTorch 或 OMPL。`simulation` 提供 MuJoCo 和 Pillow，`identification` 提供复算历史记录所需的 SciPy，`test` 提供 pytest。
-- 也可在独立环境执行 `python -m pip install ".[simulation,identification,test]"`。wheel 自带硬件 YAML、官方 URDF、网格和旧版随包标定文件。`example`、`tools` 及本文档请从源码目录运行。SDK 使用的 Pinocchio 对应 PyPI 的 `pin` 包。Linux 上请保持锁文件中的 Pinocchio 和 TinyXML2 组合。
-- 数值仿真与预检不需要图形桌面。静态曲线可用 `MPLBACKEND=Agg`。MP4 需要 ffmpeg、H.264 编码器及可用的 OpenGL 后端。Linux 无显示器可使用 Mesa EGL。装有 Noto Sans CJK 时视频使用中文标签。
+- 基本控制无需另装 Hopcan 或 PolicyIK。可选依赖 `simulation` 提供 MuJoCo，`identification` 提供辨识所需的 SciPy。
+- 使用 pip 时可在独立环境执行 `python -m pip install ".[simulation,identification]"`。wheel 包含 SDK、硬件配置、标准模型、网格与内置标定文件。示例和手册随源码分发。
+- 离线运动与姿态预演无需图形桌面。MeshCat 案例在浏览器中显示机械臂。
 - 既有 `example/` 中包含会接线、使能、回零的硬件程序。本文的 `simulation.preflight` 完全离线。原案例 11、12 的 `--preflight` 涉及设备访问，请勿混用。
 
 ## 2. 机型、单位与控制模式
@@ -123,9 +123,11 @@ finally:
 
 控制器按调用方明确指定的路径加载文件，不在当前目录、标定目录或其他仓库中搜索。可以把每台机器的文件放在自己管理的 `calibration/rs/`、`calibration/dm/` 下，也可以使用绝对路径。`calibration/` 默认不进 Git。不要把不同机械臂、夹爪、载荷和零位标定混放。
 
+在本仓库采集时，请按机型选择 [13 RS](../example/13_rs_gravity_identification.py) 或 [13 DM](../example/13_dm_gravity_identification.py)。[DM 采集说明](b601_hardware_zh.md#dm-参数辨识)列出了离线预演、续采和输出文件。也可直接在 Hopcan 完成辨识。
+
 ### 在 Hopcan 完成辨识
 
-[Hopcan 的 `main` 分支](https://github.com/hopcan/Parameter-Identification/tree/main) 提供两种机型的固定夹爪模型、记录和导出脚本。案例 13 对所用文件执行 SHA-256 校验。历史评测使用的提交见[验证记录](b601_validation_zh.md)。已有对应工作树可直接设置 `HOPCAN`，不必再下载。
+[Hopcan 的 `main` 分支](https://github.com/hopcan/Parameter-Identification/tree/main) 提供两种机型的固定夹爪模型、记录和导出脚本。案例 13 对所用文件执行 SHA-256 校验。已有对应工作树可直接设置 `HOPCAN`，不必再下载。
 
 ```bash
 git clone --branch main https://github.com/hopcan/Parameter-Identification.git ../hopcan-b601
@@ -161,7 +163,7 @@ uv pip install --python "$FIT" pin==3.9.0 cmeel-tinyxml2==11.0.0 numpy==2.3.5 \
 
 ### 把结果交给 SDK
 
-案例 13 生成的 RS 扩展 URDF 请单独传给 `identified_urdf`。它会复用原加载器的标定坐标转换、独立重力基参数和偏置。完整采集及在 14、15 中使用的方法见 [RS 从头采集和试机](b601_shapes_zh.md#rs-从头采集和试机)。以下示范另一个来源的普通 Hopcan 文件。
+案例 13 生成的 RS 扩展 URDF 请单独传给 `identified_urdf`。它会复用原加载器的标定坐标转换、独立重力基参数和偏置。完整采集及在 17、18 中使用的方法见 [RS 从头采集和试机](b601_shapes_zh.md#rs-从头采集和试机)。以下示范另一个来源的普通 Hopcan 文件。
 
 ```bash
 DYN="$HOPCAN/Dynamic-Parameter-Identification"
@@ -172,16 +174,16 @@ RS_N="$DYN/result/ident_rs_real/rs_real_identified_params.npz"
 DM_N="$DYN/result/ident_dm_real/dm_real_identified_params.npz"
 
 # 仅使用物理 URDF
-"$PY" -m example.sim.b601_motion --arm rs --identified-urdf "$RS_U"
-"$PY" -m example.sim.b601_motion --arm dm --mode mit --identified-urdf "$DM_U"
+"$PY" example/23_sim_b601_motion.py --arm rs --identified-urdf "$RS_U"
+"$PY" example/23_sim_b601_motion.py --arm dm --mode mit --identified-urdf "$DM_U"
 
 # 使用配套的两阶段参数
-"$PY" -m example.sim.b601_motion --arm rs --identified-urdf "$RS_U" --identified-npz "$RS_N"
-"$PY" -m example.sim.b601_motion --arm dm --mode mit --identified-urdf "$DM_U" --identified-npz "$DM_N"
+"$PY" example/23_sim_b601_motion.py --arm rs --identified-urdf "$RS_U" --identified-npz "$RS_N"
+"$PY" example/23_sim_b601_motion.py --arm dm --mode mit --identified-urdf "$DM_U" --identified-npz "$DM_N"
 
 # 只有静态文件时
-"$PY" -m example.sim.b601_motion --arm rs --identified-npz "$STA/id_rs/real/rs_static_robust_wls.npz"
-"$PY" -m example.sim.b601_motion --arm dm --mode mit --identified-npz "$STA/id_dm/real/dm_static_robust_wls.npz"
+"$PY" example/23_sim_b601_motion.py --arm rs --identified-npz "$STA/id_rs/real/rs_static_robust_wls.npz"
+"$PY" example/23_sim_b601_motion.py --arm dm --mode mit --identified-npz "$STA/id_dm/real/dm_static_robust_wls.npz"
 ```
 
 Python 里只需把路径传给 `RebotArmEndPose(sim, identified_urdf=path)` 或 `RebotArmEndPose(sim, arm_control_mode="mit", identified_urdf=path, identified_npz=archive)`。机型、文件拓扑等在连接之前核验。要单独验证文件、计算某一姿态的力矩，可使用 `MotionDynamics(sim.model, path, archive)`，其 `gravity(q)`、`friction(dq)`、`torque(measured, q, dq, ddq)` 均接受六轴数组，输出 N·m。用 `urdf_sha256` 和 `npz_sha256` 核对实际文件。
@@ -189,7 +191,7 @@ Python 里只需把路径传给 `RebotArmEndPose(sim, identified_urdf=path)` 或
 | 提供的文件 | 重力、偏置 | 惯性、科氏力和离心力 | 摩擦 |
 | --- | --- | --- | --- |
 | 均省略 | 官方闭合夹爪重力 | 官方惯量 | 无外部摩擦项 |
-| 案例 13 的扩展 URDF | 内嵌静态拟合及偏置 | 静态版用所附惯量和转子项，融合版用 `pi_phys` | 融合版用内嵌 `fv`、`fc`，默认过渡速度 0.05 rad/s |
+| 案例 13 的 RS 扩展 URDF | 内嵌静态拟合及偏置 | 静态版用所附惯量和转子项，融合版用 `pi_phys` | 融合版用内嵌 `fv`、`fc`，默认过渡速度 0.05 rad/s |
 | 普通 Hopcan `identified_urdf` | 物理惯量计算的重力，无独立静态偏置 | 物理投影后的质量、质心、惯量 | `dynamics` 中的 damping、friction |
 | 仅静态 `identified_npz` | `idx_g`、`pi_hat`、`offset` | 官方惯量 | 无外部摩擦项 |
 | URDF 和静态 NPZ | 同上 | URDF 物理惯量 | URDF 摩擦 |
@@ -259,72 +261,15 @@ ctrl = RebotArmEndPose(sim, arm_control_mode="mit", limits=limits, compensation=
 - **反馈和指令分开处理**。读数参考已有手动拖动的 0.2° 容差。折叠端按机型处理，RS 的 J2、J3 在下端允许 0.2°、2°，DM 在上端允许 2°、3°。这些只用于判断实测数据。若实测姿态本身已经碰撞，仍会拒绝。各轴指令不随容差扩展。
 - **路径**。五次分段轨迹保证位置、速度和加速度连续。使用控制多边形约束整个区间。默认按关节空间弧长不大于 0.5° 的步距做离散碰撞检查，夹指使用全行程包络。点到点和回零可以尝试双向 RRT-Connect 绕行。明确给出的关节路点、直线和 SE(3) 路径不擅自绕行。当前只建模机械臂及基座 z=0 的地面，未包含实际台面边缘、工装、线缆、抓取物和人员。
 - **控制周期**。IK、路径搜索、文件和模型加载不在控制回调中执行。回调按单调时钟推进，错过的周期跳过，根据最落后关节的指令与实测角度差调节节奏。差值在 0.03 到 0.065 rad 之间时，期望推进倍率从 1 连续降到 0，实际倍率平滑跟随。反馈追上后自动恢复。不按固定的 0.075 rad 跟随差停机，也不按轨迹时长倍数自动终止。若机械臂长期没有跟上，请检查外部阻挡、驱动模式、载荷和反馈。
-- **到位**。参考终点固定，反馈位置、姿态、关节误差与滤波速度进入 2 mm、0.8°、0.0015 rad 和 0.025 rad/s 的窗口后，需要持续 0.16 s，已有稳定样本时采用 1.2 倍滞回。常规控制器的保持积分在误差和速度持续足够小时冻结，最长修正 2.2 s。冻结本身不会宣告成功。[RS 图形案例 14、15](b601_shapes_zh.md#rs-转场与停角)在 MIT 下按实测到位窗口固定积分。到位后没有反复 IK 微调。使用 `wait_until_idle(timeout)` 可限制调用者自己的等待时间。
+- **到位**。参考终点固定，反馈位置、姿态、关节误差与滤波速度进入 2 mm、0.8°、0.0015 rad 和 0.025 rad/s 的窗口后，需要持续 0.16 s，已有稳定样本时采用 1.2 倍滞回。常规控制器的保持积分在误差和速度持续足够小时冻结，最长修正 2.2 s。冻结本身不会宣告成功。[RS 图形案例 17、18](b601_shapes_zh.md#rs-转场与停角)在 MIT 下按实测到位窗口固定积分。到位后没有反复 IK 微调。使用 `wait_until_idle(timeout)` 可限制调用者自己的等待时间。
 - **故障**。沿用 100 ms 通信期限。控制周期超时、反馈丢失或过期、驱动故障、ID 不匹配、非有限数、按实际采样间隔与关节物理速度无法解释的位置突变、测得碰撞或发送失败会中止控制并请求失能。平滑调速后若参考速度、加速度或 jerk 超出给定的 `MotionLimits`，同样按故障处理。温度保护由原 SDK 独立处理。`estop()` 会停止写入并请求失能，不额外要求重连。软件请求不能保证设备已收到，失能后也不能依赖电机承重。
 - **退出**。正常 `safe_home()` 仍使用调用者给定的速度、回零容差和等待超时。默认回零容差 0.01 rad，J2、J3 在机械行程内侧保留 0.005 rad，其他轴目标为零。`end(home=False)` 可跳过回零。连接真实设备前要为回零、温度保护和失能后的承重做好准备。
 
-## 7. 重现离线比较
-
-以下命令只读取本地文件。用第 1 节的 `PY` 和第 4 节的 `HOPCAN`。每次运行使用独立的输出路径，以免与不同版本的曲线和视频混用。`$OUT/index.html` 可以直接在本地浏览器打开。
-
-### 先看标称模型
-
-```bash
-OUT=artifacts/b601/quick
-"$PY" -m reBotArm_control_py.simulation.benchmark --out "$OUT" \
-  --cases timed large line pose_line retarget
-MPLBACKEND=Agg "$PY" -m reBotArm_control_py.simulation.report --out "$OUT"
-```
-
-### 完整对照、曲线与录像
-
-```bash
-OUT=artifacts/b601/repro
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg
-"$PY" -m reBotArm_control_py.simulation.benchmark --out "$OUT" \
-  --hopcan-dir "$HOPCAN" --posvel-lead-ms 15
-"$PY" -m tools.verify_hopcan --hopcan-dir "$HOPCAN" --out "$OUT/validation.json"
-"$PY" -m reBotArm_control_py.simulation.workspace --count 480 --seed 7549 --out "$OUT/stress.json"
-"$PY" -m reBotArm_control_py.simulation.takeover --out "$OUT/takeover.csv"
-"$PY" -m reBotArm_control_py.simulation.tuning --hopcan-dir "$HOPCAN" --jobs 4 --out "$OUT/tuning.json"
-"$PY" -m reBotArm_control_py.simulation.timing --out "$OUT" --rate 500
-"$PY" -m reBotArm_control_py.simulation.report --out "$OUT"
-
-# 选做。Linux 无屏幕渲染，需 EGL、ffmpeg 和 libx264
-MUJOCO_GL=egl EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
-  "$PY" -m reBotArm_control_py.simulation.replay --out "$OUT"
-"$PY" -m reBotArm_control_py.simulation.report --out "$OUT" --index-only
-```
-
-- 默认包含 `rs-mit`、`dm-mit`、`dm-posvel`。`--profiles rs-mit` 可只跑一组。结果保存在 `results.json` 和 `metrics.csv`，每个运动有一份 `.csv.gz` 逐帧记录。`timing.json` 是单独的线程调度结果。调度测试宜单独运行，避免其他任务争抢 CPU。
-- 只用自己的文件时，把 `--hopcan-dir "$HOPCAN"` 替换为 `--rs-urdf "$RS_U" --rs-npz "$RS_N" --dm-urdf "$DM_U" --dm-npz "$DM_N"`，NPZ 可省略。`simulation.tuning` 用 Hopcan 的示例拟合做八组配对扰动测试，可以单独跳过。`tools.verify_hopcan` 另外需要相配套的 Hopcan 代码和留出记录。
-- A 重放旧 SDK 的参考和控制包，B 为新版默认，C 为新版加外部物理 URDF，C2 同时加载两阶段 NPZ。B+ 和 C+ 告知控制器实际的 150 g 点载荷。Bv 为 POS_VEL 显式假设 15 ms 驱动滞后的对照。**15 ms 是实验输入，默认仍为 0。** 详见[实验记录](b601_validation_zh.md)。
-- `timed` 逐帧对比使用相同的两秒目标。`large` 的旧 IK 直接阶跃，适合观察冲击，不能据此认定新版更快。其他新接口没有对应的旧命令时，报告不构造虚假的旧数据。
-
-### 交叉验证和自动化测试
-
-```bash
-"$PY" -m reBotArm_control_py.simulation.benchmark --out "$OUT/nominal" \
-  --profiles rs-mit dm-mit --cases line timed payload delay \
-  --hopcan-dir "$HOPCAN" --nominal-plant
-for rate in 250 500
-do
-  "$PY" -m reBotArm_control_py.simulation.benchmark --out "$OUT/quant$rate" \
-    --hopcan-dir "$HOPCAN" --posvel-lead-ms 15 --rate "$rate" --quantized --no-traces
-  "$PY" -m reBotArm_control_py.simulation.report --out "$OUT/quant$rate" --index-only
-done
-"$PY" -m pytest -q tests/test_b601*.py tests/test_motion*.py
-# 完整旧测试还会启动本机可视化服务。无桌面的 Linux 可使用 xvfb-run
-xvfb-run -a "$PY" -m pytest -q tests
-```
-
-`--nominal-plant` 将被控对象换成官方标称惯量和独立合成摩擦，检查辨识文件与实物不一致时的表现。`--quantized` 模拟较粗的反馈和 MIT 角度量化，不代表某个固件的实际编码。`--no-traces` 只写指标。历史测试需要的可选标定仓库缺失时会跳过相应项目，使用 `-rs` 可查看原因。
-
-## 8. 试机前后如何对照
+## 7. 离线预演与现场记录
 
 ### 用给定姿态做离线预演
 
-本节仍然不连接设备。下面是两种机型各自的示例，先模拟保持，再做基座 X 方向 5 mm 平移。输入的六个角是**假设的物理姿态**，不要将演示角度作为实机上电指令。`--start-deg` 要在物理行程内。若研究编码器零位误差，请运行上一节的 `simulation.takeover`，它把物理角和传感器偏差分开。
+本节仍然不连接设备。下面是两种机型各自的示例，先模拟保持，再做基座 X 方向 5 mm 平移。输入的六个角是**假设的物理姿态**，不要将演示角度作为实机上电指令。`--start-deg` 要在物理行程内。
 
 ```bash
 "$PY" -m reBotArm_control_py.simulation.preflight --arm rs \
@@ -346,21 +291,14 @@ MuJoCo 在关节限位处允许微小的弹性偏移。`mechanical_limit_ticks` 
 3. 首轮用标称模型留一组基线，再用本机配套文件复测。同一姿态、时长、负载、增益、控制频率各测多次，保存原始数据及异常轮次。请勿在真机重放仿真的旧阶跃、碰撞、越限或故障注入场景。POS_VEL 与 MIT 分开统计。
 4. 若有外部测量设备，先标定基座与 TCP，统一采样时钟，记录实测位姿和理想时变目标。编码器 FK 可用于检查跟随，无法单独验证外部定位精度、齿隙和挠曲。另看反馈间隔尾部、力矩峰值、温升、超调、稳态漂移与是否有持续摆动。
 
-### 统一评分
+### 对照目标与反馈
 
-`tools/assess_b601_motion.py` 只读取 CSV 或 CSV.gz。以下是可以直接复算的仿真样本。
-
-```bash
-"$PY" -m tools.assess_b601_motion "$OUT/rs-mit_timed_B.csv.gz" \
-  --baseline "$OUT/rs-mit_timed_A.csv.gz" --duration 2 --out "$OUT/score.json"
-```
-
-外部记录使用以下表头，单位分别是秒、毫米和 xyzw 顺序的单位四元数。`ref_` 表示与实际测量同时刻的目标。`--baseline` 可省略，`--duration` 是运动段时长，单位秒。
+可按以下格式保存外部记录。时间单位为秒，位置单位为毫米，姿态采用 xyzw 顺序的单位四元数。`ref_` 列填写与实测数据同一时刻的参考值。
 
 ```csv
 time_s,x_mm,y_mm,z_mm,qx,qy,qz,qw,ref_x_mm,ref_y_mm,ref_z_mm,ref_qx,ref_qy,ref_qz,ref_qw
 ```
 
-时间从运动开始计算、严格递增，第一帧和相邻间隔均不超过 50 ms。参考结束后保持不动并记录至少 1.16 s。工具直接使用原时标，不用对齐延迟的方法消掉跟随误差。目标相差超过 0.05 mm 或 0.05° 时不会计算相对提升。
+从运动开始计时，保持时间戳严格递增。比较不同设置时，使用相同目标和时间基准，保留到位后的反馈，避免通过平移时间轴掩盖跟随误差。
 
 建议评估最后一秒的**最坏**位置和姿态误差，先看能否一直在 2 mm、0.8° 内，再争取 1 mm、0.5°。抖动峰峰值参考 0.3 mm，对相同的两秒目标可争取跟踪 RMS 下降 30%。这些是试机观察目标，不会限制 SDK。实测误差小于测量设备分辨率时，应报告仪器分辨率与重复性，避免用仿真小数位表示实机精度。

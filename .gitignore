@@ -1,33 +1,19 @@
-
-# Python bytecode cache
+# Python environments and caches
+.venv/
+.venv-b601/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .Python
+.pytest_cache/
 
-# Python virtual environment
-# .venv/
-
-# # VS Code
+# Editors and package builds
 .vscode/
+build/
+dist/
+*.egg-info/
 
-# # Python version
-# .python-version
-
-# # UV lock file
-# uv.lock
-
-# # pyproject.toml (local overrides)
-# pyproject.toml
-
-
-
-# Device-specific identification, hardware logs and local attachments
+# Per-arm parameters, logs and locally generated files
 /calibration/
 /logs/
-/.codex-attachments/
-
-# Local B601 offline validation traces, plots and videos
 /artifacts/b601/
-/.venv-b601/
+/.codex-attachments/

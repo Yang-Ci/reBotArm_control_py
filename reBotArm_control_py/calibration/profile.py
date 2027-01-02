@@ -124,7 +124,7 @@ class MITProfile:
         try:
             doc = yaml.safe_load(raw)
             if not isinstance(doc, dict) or doc.pop("format", None) != "b601-mit-v1":
-                raise ValueError("需要案例 14 生成的 b601-mit-v1 YAML")
+                raise ValueError("需要案例 15 生成的 b601-mit-v1 YAML")
             return cls(**doc), sha256(raw).hexdigest()
         except (yaml.YAMLError, TypeError, OverflowError) as exc:
             raise ValueError(f"无法读取 MIT 参数文件 {filename}: {exc}") from exc

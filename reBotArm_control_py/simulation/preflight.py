@@ -10,11 +10,10 @@ import pinocchio as pin
 from ..controllers import RebotArmEndPose
 from ..controllers.b601 import feedback_bounds
 from ..dynamics import Compensation
-from ..kinematics import _resolve_urdf
+from ..kinematics import _resolve_urdf, pad_q_for_model
 from ..trajectory import MotionLimits
 from ..trajectory.collision import CollisionChecker
 from .plant import SimulatedArm, SimulationOptions
-from .scenarios import fk
 
 
 def check_pose(arm, start_deg, *, mode=None, delta_mm=None, target_deg=None,
@@ -40,7 +39,8 @@ def check_pose(arm, start_deg, *, mode=None, delta_mm=None, target_deg=None,
     tcp = sim.model.getFrameId(sim.end_effector_frame)
 
     def pose(q):
-        return fk(sim.model, data, tcp, q)
+        pin.framesForwardKinematics(sim.model, data, pad_q_for_model(sim.model, q, 6))
+        return data.oMf[tcp].copy()
 
     initial = pose(q0)
     target = initial.copy()
