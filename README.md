@@ -40,9 +40,9 @@ Append `--arm rs` or `--arm dm` to override the selection for a single run. For 
 | Solve forward or inverse kinematics | [Example 05](example/05_fk.py) · [Example 06](example/06_ik.py) |
 | Move to a target with a smooth trajectory | [Example 08](example/08_ik_trajectory.py) |
 | Try gravity compensation, hand guiding or impedance | [Examples 09–12](docs/b601_hardware.md) |
-| Identify or load model parameters | [RS example 13](example/13_rs_gravity_identification.py) · [DM example 13](example/13_dm_gravity_identification.py) · [External identification](docs/b601_motion_zh.md#4-使用自己的辨识文件) |
+| Identify or load model parameters | [Example 13 for RS and DM](example/13_gravity_identification.py) · [Import PolicyIK results](example/16_import_policyik_calibration.py) · [External identification](docs/b601_motion_zh.md#4-使用自己的辨识文件) |
 | Follow circles, pivots or rectangles | [Examples 17 and 18](docs/b601_shapes_zh.md) |
 
-**Read the [hardware guide](docs/b601_hardware.md) before connecting an arm.** Example 02 writes motor zero points. Examples 14 and 15 enable motors and move the arm by default. Use `--check-only` for offline planning. Some examples enable motors on startup and can return home on exit. The `--preflight` option in examples 11 and 12 accesses hardware.
+**Read the [hardware guide](docs/b601_hardware.md) before connecting an arm.** Example 02 writes motor zero points. The `--preflight` option in examples 11 and 12 accesses hardware. Example 13 asks for confirmation before each acquisition stage. Examples 14, 15, 17 and 18 enable motors and move the arm by default and may return home on exit. Use `--check-only` for offline checks. Example 16 only imports files.
 
 [RS tutorial](https://wiki.seeedstudio.com/rebot_arm_b601_rs_pinocchio_meshcat/) · [DM tutorial](https://wiki.seeedstudio.com/rebot_arm_b601_dm_pinocchio_meshcat/)

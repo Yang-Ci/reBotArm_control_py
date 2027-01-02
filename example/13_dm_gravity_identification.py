@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """案例 13 · B601-DM 空夹爪静态、动态辨识和参数导出。
 
-无参数仅预览。--all --dry-run 检查静态和动态计划，不连接设备。
---static、--dynamic 或 --all 会使能并执行采集。--auto-real 会跳过现场输入确认。
+固定使用 DM。自动选择机型请运行 13_gravity_identification.py。
+默认真机两阶段采集，--check-only 仅预演。--all --auto-real 跳过现场输入确认。
 --fit 和 --fit-dynamic 仅离线拟合。
 """
 import sys

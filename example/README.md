@@ -2,13 +2,13 @@
 
 [快速上手](../README_zh.md) · [Quick start](../README.md) · [机型选择](../config/rebotarm.yaml) · [硬件说明](../docs/b601_hardware_zh.md) · [Hardware guide](../docs/b601_hardware.md)
 
-所有案例都在本目录，按两位数编号。01、11、12、13 请选与机械臂对应的 RS 或 DM 脚本。通用运动案例通过 [rebotarm.yaml](../config/rebotarm.yaml) 选择机型。请在仓库根目录运行命令，首次使用建议从[仿真](#simulation)开始。
+所有案例都在本目录，按两位数编号。01、11、12 请选与机械臂对应的 RS 或 DM 脚本。13–18 通过 [rebotarm.yaml](../config/rebotarm.yaml) 选择机型。请在仓库根目录运行命令，首次使用建议从[仿真](#simulation)开始。
 
-All examples are in this directory. Choose the matching RS or DM script for 01, 11, 12 and 13. Run the commands from the repository root. Start with [simulation](#simulation).
+Choose the RS or DM script for 01, 11 and 12. Examples 13–18 read the model from [rebotarm.yaml](../config/rebotarm.yaml). Run commands from the repository root. Start with [simulation](#simulation).
 
-**案例 02 会写入关节零点，07–12 无参数启动时可能使能电机。14、15 默认连接真机并自动运动。** 11、12 的 `--preflight` 会访问硬件。离线预演请用表中列出的选项。
+**案例 02 会写入关节零点，07–12 无参数启动时可能使能电机。13 默认分阶段确认后采集，14、15、17、18 默认使能真机并自动运动。** 11、12 的 `--preflight` 会访问硬件。离线预演请用表中列出的选项。
 
-**Example 02 writes motor zero points. Examples 07–12 can enable motors on startup. Examples 14 and 15 enable motors and move the arm by default.** In 11 and 12, `--preflight` accesses the device. Use the offline options listed below.
+**Example 02 writes motor zero points. Examples 07–12 can enable motors on startup. Example 13 asks for confirmation before each acquisition stage. Examples 14, 15, 17 and 18 enable motors and move the arm by default.** In 11 and 12, `--preflight` accesses hardware. Use the offline options listed below.
 
 ## 基础控制与运动 / Control and motion
 
@@ -40,22 +40,27 @@ uv run --frozen --python 3.11 python example/08_ik_trajectory.py --check-only 0.
 
 ## 参数辨识与标定 / Identification and calibration
 
-需要本机参数时，依次进行 13 辨识、14 齿槽标定、15 MIT 调参。已有配套的 PolicyIK 结果时，可直接用 16 导入。
+**本机新标定走 13 → 14 → 15 → 17 或 18，跳过 16。** 已在 PolicyIK 为同一台机械臂做过标定和调参，且保留了原始辨识 URDF 时，可走 16 → 17 或 18。只想画图时，可以直接用 17 或 18。
 
-For fresh measurements, follow 13 → 14 → 15. To reuse existing PolicyIK results, use 16 instead.
+For a new calibration, run 13 → 14 → 15, then 17 or 18. Skip 16. To reuse PolicyIK results from the same arm, import them with 16 using the original identified URDF. Drawing also works without calibration.
 
 | 编号 | 功能 / Purpose | 入口 / File | 离线使用 / Offline use |
 |---|---|---|---|
-| 13 | 静态和动态辨识 / Static and dynamic identification | [13_rs_gravity_identification.py](13_rs_gravity_identification.py) · [13_dm_gravity_identification.py](13_dm_gravity_identification.py) | `--dry-run` |
+| 13 | 静态和动态辨识 / Static and dynamic identification | [13_gravity_identification.py](13_gravity_identification.py) | `--check-only` |
 | 14 | 齿槽力矩标定 / Cogging calibration | [14_ripple_calibrate.py](14_ripple_calibrate.py) | `--check-only` |
 | 15 | MIT 调参 / MIT tuning | [15_mit_autotune.py](15_mit_autotune.py) | `--check-only` |
-| 16 | 导入 PolicyIK 标定 / Import PolicyIK parameters | [16_import_policyik_calibration.py](16_import_policyik_calibration.py) | [导入说明 / Instructions](../docs/b601_calibration_zh.md#已经跑过其他本地-policyik-标定) |
+| 16 | 可选，导入 PolicyIK 文件 / Optional file import | [16_import_policyik_calibration.py](16_import_policyik_calibration.py) | `--check-only` 只核对 / Validate without saving |
 
-**14、15 默认启动真机，检查通过后会使能并自动运动。** 两个案例读取 [rebotarm.yaml](../config/rebotarm.yaml) 并使用 MIT（RS 250 Hz，DM 200 Hz）。14 读取本机辨识 URDF，15 优先读取 14 的齿槽 URDF。缺少齿槽文件时，15 可用 13 的模型做双速摩擦校验和增益调参。下方命令加了 `--check-only`，仅做离线检查。
+13 无参数运行时按 `START`、`DYNAMIC` 分阶段确认。两阶段检查和采集需要[配套的 Hopcan 仓库](../docs/b601_hardware_zh.md#动态阶段准备)。只检查随包静态计划可用 `--static --check-only`。原来的 [RS](13_rs_gravity_identification.py) 和 [DM](13_dm_gravity_identification.py) 入口仍固定对应机型。
 
-**Examples 14 and 15 enable motors and move the arm by default.** Both read [rebotarm.yaml](../config/rebotarm.yaml) and select MIT for calibration (RS 250 Hz, DM 200 Hz). Example 15 prefers the cogging model from 14. If it is absent, 15 uses the fit from 13 for two-speed friction checks and gain tuning. The commands below use `--check-only` for offline planning.
+14、15 标定时自动使用 MIT（RS 250 Hz，DM 200 Hz）。14 读取本机辨识 URDF，15 优先读取 14 的齿槽 URDF。缺少齿槽文件时，15 可用 13 的模型做双速摩擦校验和增益调参。下方命令仅做离线检查。
+
+Example 13 prompts for `START` and `DYNAMIC`. Both stages require a [compatible Hopcan checkout](../docs/b601_hardware.md#dm-identification). Use `--static --check-only` to preview just the bundled plan. The older RS and DM entry points still select a fixed model.
+
+Examples 14 and 15 select MIT for calibration (RS 250 Hz, DM 200 Hz). Example 15 prefers the cogging model from 14 and can also use the fit from 13. The commands below are offline checks.
 
 ```bash
+uv run --frozen --python 3.11 --extra identification python example/13_gravity_identification.py --check-only
 uv run --frozen --python 3.11 python example/14_ripple_calibrate.py --check-only
 uv run --frozen --python 3.11 python example/15_mit_autotune.py --check-only
 ```
@@ -64,18 +69,27 @@ uv run --frozen --python 3.11 python example/15_mit_autotune.py --check-only
 
 For live calibration, remove `--check-only` from one command at a time. Previews write no calibration files. Use `--identified-urdf` to select a custom fit or a compatible Hopcan export. The bundled DM fixed-gripper reference cannot be used for calibration.
 
+[16 迁移参数](../docs/b601_calibration_zh.md#已经跑过其他本地-policyik-标定) 只读写文件。默认读取同级 `Rebot-PolicyIK/config/rebotarm_{rs,dm}.yaml` 和本机原始辨识 URDF，核对后另存为 `*.policyik.urdf` 和 `*.policyik.mit.yaml`。加 `--check-only` 只核对，不写文件。
+
+Example 16 never connects to hardware. It checks the selected PolicyIK configuration against the original fit and saves a separate pair by default. Pass `--check-only` to validate without writing.
+
 [DM 辨识与续采](../docs/b601_hardware_zh.md#dm-参数辨识) · [DM identification](../docs/b601_hardware.md#dm-identification) · [标定与调参 / Calibration guide](../docs/b601_calibration_zh.md) · [DM 采样计划 / DM sampling plan](../third_party/hopcan_static/README.md#dm-plan)
 
 ## 画圆与画矩形 / Circles and rectangles
 
-**17 和 18 无需先标定。** 默认只检查路径，`--sim` 运行 MuJoCo 仿真，`--real` 才会连接真机。已配置的参数仍需匹配当前机型和模型。
+**17、18 默认连接真机并自动运动，无需先标定。** 有匹配的本机模型和调参文件时自动使用 MIT，否则沿用硬件配置（RS 默认 MIT，DM 默认 POS_VEL）。`--check-only` 只检查路径，`--sim` 运行 MuJoCo 仿真。
 
-**Calibration is optional for 17 and 18.** Both check paths offline by default. Use `--sim` for MuJoCo or `--real` for hardware.
+**Examples 17 and 18 move hardware by default.** A matching local model and profile select MIT. Otherwise the configured mode applies (RS MIT, DM POS_VEL). Use `--check-only` for path checks or `--sim` for MuJoCo.
 
 | 编号 | 功能 / Purpose | 入口 / File | 离线使用 / Offline use |
 |---|---|---|---|
 | 17 | 画圆与定尖 / Circle and fixed TCP | [17_tcp_point_orbit.py](17_tcp_point_orbit.py) | `--check-only` · `--sim` |
 | 18 | 直线矩形 / Cartesian rectangle | [18_cartesian_square_lin.py](18_cartesian_square_lin.py) | `--check-only` · `--sim` |
+
+```bash
+uv run --frozen --python 3.11 python example/17_tcp_point_orbit.py --check-only
+uv run --frozen --python 3.11 python example/18_cartesian_square_lin.py --check-only
+```
 
 [绘图步骤 / Drawing guide](../docs/b601_shapes_zh.md)
 

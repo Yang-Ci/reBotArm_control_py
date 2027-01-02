@@ -1,12 +1,18 @@
 # B601 画圆和矩形试机
 
-本仓库的 [17 绕圈与定尖](../example/17_tcp_point_orbit.py) 和 [18 直线矩形](../example/18_cartesian_square_lin.py) 用 `--policyik-full` 选择完整轨迹。两项均可使用机型默认配置直接运行，无需先做辨识或调参。已有配套参数时可按下文选用。需要采集时可查看 [DM 辨识](b601_hardware_zh.md#dm-参数辨识)或 [RS 从头采集](#rs-从头采集和试机)。
+[17 绕圈与定尖](../example/17_tcp_point_orbit.py) 和 [18 直线矩形](../example/18_cartesian_square_lin.py) 按 [rebotarm.yaml](../config/rebotarm.yaml) 选择机型。**无参数运行会直接使能真机并自动运动，无二次确认。** 仅检查路径加 `--check-only`，MuJoCo 仿真加 `--sim`。加 `--policyik-full` 选择完整轨迹。
 
-## 复用已测的 PolicyIK 13、14 参数
+## 如何选择模型和调参文件
 
-RS MIT 默认加载 `calibration/rs/interactive.yaml` 选定的模型、增益和补偿，与案例 7～12 共用。离线、仿真和真机使用同一选择。画圆入口是 `17_tcp_point_orbit.py`，调参入口 `15_mit_autotune.py` 默认运行真机，离线检查需加 `--check-only`。
+无需标定也能绘图。新标定依次运行 13 → 14 → 15，之后直接运行 17 或 18。只有迁移已有 PolicyIK 标定时才用 [16](b601_calibration_zh.md#已经跑过其他本地-policyik-标定)。离线、仿真和真机共用以下选择顺序。
 
-没有本机配置时沿用标称动力学和硬件增益。加 `--no-local-pair` 可以临时跳过本机配置。显式传入 `--identified-urdf`、`--identified-npz` 或 `--mit-profile` 中任何一项都会跳过自动选择。手动换一套调参时应同时指定配套的 URDF 和 YAML。只传 URDF 时使用硬件增益。DM 和 POS_VEL 不会自动读取 RS 参数。
+1. 同时用 `--identified-urdf` 和 `--mit-profile` 可指定一套参数。显式指定任一文件或 `--identified-npz` 时不会自动拼配其他文件。手动参数不兼容会在连接前停止。
+2. RS MIT 优先使用 `calibration/rs/interactive.yaml` 选定的配套文件，与案例 7–12 共用。此配置无效时会报错。
+3. 在所选机型的 `calibration/rs/` 或 `calibration/dm/` 下，依次检查默认辨识文件名前缀对应的三组参数。先查 15 发布的 `*.ripple.urdf` 与 `*.ripple.mit.yaml`，再查 15 直接使用 13 时的 `*.urdf` 与 `*.mit.yaml`，最后查 16 导入的 `*.policyik.urdf` 与 `*.policyik.mit.yaml`。不会自动使用离线初值、备份或日志里的文件。
+
+脚本核对机型、电机型号、频率、URDF 摘要和补偿参数。原始辨识文件存在时，还会核对派生模型是否出自同一轮辨识。有匹配参数就用 MIT，未找到可用参数时用硬件配置和标称模型。请核对启动时显示的文件、频率和模式，文件检查无法确认机械臂的实际身份、负载或零位。
+
+`--no-local-pair` 跳过自动选择，`--control-mode posvel` 强制使用 POS_VEL 并跳过本机参数。只指定辨识 URDF 时，DM 需要 `--control-mode mit` 才能使用力矩前馈。
 
 ## 用本机参数跑完整动作
 
@@ -20,7 +26,7 @@ PY=.venv-b601/bin/python
 以上仅做离线规划。使用[本机标定参数](b601_calibration_zh.md#用现有参数复测案例-18)时，请核对启动信息中的机型、频率、动力学来源、模型和 MIT 调参文件的摘要。两例从零位规划，真机接管后用实际反馈重新规划。
 
 - **17** 沿用 [PolicyIK 12](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/12_tcp_point_orbit.py) 的组合动作。中心 (300, 0, 300) mm，基准 RPY (0, 25, 0)°。按顺序做圆锥、俯仰、偏航、滚转，再在 YZ、XY 平面各画半径 60 mm 的圆。每段两次，倾角幅度 25°、滚转幅度 50°，关节速度上限 45°/s。圆锥和两个圆各有半圈进出过渡，三段各 144 个目标。单轴摆动各 72 个目标。六段共 648 个目标，规划器在起停处加密采样，运行时保持各段内部连续。
-- **18** 沿用 [PolicyIK 15](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/18_cartesian_square_lin.py) 的两个 160 mm 正方形，关节速度上限 40°/s。先去 (300, 80, 440) mm 画正面 YZ，再去 (360, 80, 80) mm 画水平 XY。每面四条直线回到该面起点。**水平面夹爪朝下，TCP 的 Z = 80 mm，实际工具与台面间隙需现场核对。**
+- **18** 沿用 [PolicyIK 15](https://github.com/LAN-GER/Rebot-PolicyIK/blob/5d43b156328d4e504aeb4203e2f04c60736853de/examples/15_cartesian_square_lin.py) 的两个 160 mm 正方形，关节速度上限 40°/s。先去 (300, 80, 440) mm 画正面 YZ，再去 (360, 80, 80) mm 画水平 XY。每面四条直线回到该面起点。**水平面夹爪朝下，TCP 的 Z = 80 mm，实际工具与台面间隙需现场核对。**
 
 两例的 IK、连续样条、速度规划、反馈、MIT 力矩前馈和回零均由本仓库的 `RebotArmEndPose` 执行。运动时长和关节指令随本地规划与反馈变化。显式传入的 `--mode`、`--planes`、尺寸和速度参数会覆盖预设的对应值。
 
@@ -40,7 +46,7 @@ PY=.venv-b601/bin/python
 
 本机从头重采并继续做齿槽、调参和两面方形，见[1.0 倍速动态采集及配套命令](b601_calibration_zh.md#从头采集并复测-18)。下文另列默认 0.5 倍速动态采集方式。
 
-如果需要为眼前的 RS 建立一套可追溯的新参数，运行[案例 13](../example/13_rs_gravity_identification.py)的 `--all`。它先做双向静态采集，再锁定本轮静态结果做动态训练和独立验证。`--dynamic` 单独使用默认复用内置静态文件。已有正确零位时，重新辨识无需再次写零位。
+如果需要为眼前的 RS 建立一套可追溯的新参数，在全局配置中选 RS，运行[案例 13](../example/13_gravity_identification.py)，默认等同于 `--all`。它先做双向静态采集，再锁定本轮静态结果做动态训练和独立验证。`--dynamic` 单独使用默认复用内置静态文件。已有正确零位时，重新辨识无需再次写零位。
 
 **现场条件**　这套路线只供原装空夹爪 B601-RS 使用。请按 [RS 操作说明](https://wiki.seeedstudio.com/rebot_arm_b601_rs_pinocchio_meshcat/) 核实安装、通信、零位和驱动模式。停止其他控制程序，确认七轴失能、静止，处于已校准的零位附近。固定底座，准备零位承托、独立防坠及硬件急停。检查动态段、静态采集和回程的全部空间与线缆。动态训练的 J3 最大约 172°，人员须全程离开扫掠范围，有人在急停处值守。
 
@@ -87,12 +93,12 @@ FIT=calibration/rs/rs_five_segments.urdf
 
 在仓库根目录执行。创建独立的 `.venv-b601` 环境请见[安装步骤](b601_motion_zh.md#1-从源码运行)。按设备铭牌选 `rs` 或 `dm`，不要同时运行两个控制程序。
 
-| 机型 | 参数 | 本仓库配置 | 新案例默认模式和频率 |
+| 机型 | 可选覆盖 | 本仓库配置 | 无配套参数时的默认模式和频率 |
 | --- | --- | --- | --- |
 | B601-RS | `--arm rs` | [can0](../config/rebotarm_rs.yaml) | MIT，250 Hz |
 | B601-DM | `--arm dm` | [/dev/ttyACM0](../config/rebotarm_dm.yaml) | POS_VEL，200 Hz |
 
-`--arm` 只影响本次运行。用 `--config 文件路径` 替代 `--arm` 可指定本仓库格式的设备 YAML。自动加载本机参数时沿用调参频率，否则按机型或设备 YAML 选择频率。`--rate` 可指定本次频率，使用调参文件时须与文件一致。DM 用 `--control-mode mit` 才有外部力矩前馈。不要为了复现别人的曲线随意切换硬件模式或套用其他机械臂的辨识参数。
+`--arm` 只影响本次运行，省略时由 `rebotarm.yaml` 选机型。`--config 文件路径` 可指定本仓库格式的硬件 YAML 及其频率。`--rate` 可覆盖本次频率，使用调参文件时须与文件一致。不要套用其他机械臂的辨识参数。
 
 ```bash
 cd ~/reBotArm_control_py
@@ -102,7 +108,7 @@ ARM=rs   # B601-DM 改为 ARM=dm
 "$PY" example/18_cartesian_square_lin.py --arm "$ARM" --sim --width .06 --height .04 --speed 10
 ```
 
-`--sim` 用内存驱动和 MuJoCo 模拟接管、运动、到位、回零及退出，终端输出各段结果。省略 `--sim` 和 `--real` 或写 `--check-only` 只做规划，无需 MuJoCo。离线默认六轴零位，可用 `--start-deg J1 J2 J3 J4 J5 J6` 填入已有的关节角读数，单位为度。真机始终从实时反馈接管。`--speed 10` 表示关节规划峰速为每秒 10 度，图形尺寸参数均用米。
+`--sim` 用内存驱动和 MuJoCo 模拟接管、运动、到位、回零及退出，终端输出各段结果。`--check-only` 只做规划，无需 MuJoCo。原命令中的 `--real` 仍可使用。离线默认六轴零位，可用 `--start-deg J1 J2 J3 J4 J5 J6` 填入已有的关节角读数，单位为度。真机始终从实时反馈接管。`--speed 10` 表示关节规划峰速为每秒 10 度，图形尺寸参数均用米。
 
 ## 试机前确认
 

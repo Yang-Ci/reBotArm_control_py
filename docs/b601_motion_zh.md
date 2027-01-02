@@ -34,7 +34,7 @@ RebotArmEndPose
 
 集成时主要核对四件事。几何坐标要一致，工具质量只计一次，重力与独立偏置不能重复叠加，报文要能表达选定的补偿。仿真共用控制器，驱动器内部响应、总线负载和实机机械特性仍要另测。
 
-要复现 PolicyIK 的正面画圆、定尖绕点、水平与竖直矩形，请先读[案例 17、18 试机步骤](b601_shapes_zh.md)。默认只离线检查，`--sim` 可带反馈运行，`--real` 会接管并自动运动。
+要复现 PolicyIK 的画圆、定尖绕点和矩形，请先读[案例 17、18 试机步骤](b601_shapes_zh.md)。**默认接管真机并自动运动。** 离线检查加 `--check-only`，闭环仿真加 `--sim`。有配套的 15 或 16 参数时自动使用 MIT，无标定也能运行。
 
 ## 1. 从源码运行
 
@@ -123,7 +123,7 @@ finally:
 
 控制器按调用方明确指定的路径加载文件，不在当前目录、标定目录或其他仓库中搜索。可以把每台机器的文件放在自己管理的 `calibration/rs/`、`calibration/dm/` 下，也可以使用绝对路径。`calibration/` 默认不进 Git。不要把不同机械臂、夹爪、载荷和零位标定混放。
 
-在本仓库采集时，请按机型选择 [13 RS](../example/13_rs_gravity_identification.py) 或 [13 DM](../example/13_dm_gravity_identification.py)。[DM 采集说明](b601_hardware_zh.md#dm-参数辨识)列出了离线预演、续采和输出文件。也可直接在 Hopcan 完成辨识。
+[案例 13](../example/13_gravity_identification.py) 根据 `config/rebotarm.yaml` 选择机型，默认执行真机两阶段采集，离线预演加 `--check-only`。参见 [RS 采集说明](b601_hardware_zh.md#动态阶段准备)和 [DM 采集说明](b601_hardware_zh.md#dm-参数辨识)。也可直接在 Hopcan 完成辨识。
 
 ### 在 Hopcan 完成辨识
 

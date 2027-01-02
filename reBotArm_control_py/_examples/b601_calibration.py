@@ -9,8 +9,8 @@ import yaml
 
 from . import IDENTIFIED_URDFS
 from .b601_exit import disconnect, operator_home
-from reBotArm_control_py._resources import hardware_config_path
-from reBotArm_control_py.actuator import RebotArm, load_cfg
+from .b601_hardware import hardware_options, resolve_hardware
+from reBotArm_control_py.actuator import RebotArm
 from reBotArm_control_py.calibration.archive import TrialLog, check_destination, publish, refit
 from reBotArm_control_py.calibration.procedure import (
     calibrate, gain_axes, initial_values, offline_profile, plan, tune,
@@ -36,10 +36,7 @@ def options(argv, *, calibrating):
     name = "14 · 双向齿槽力矩标定" if calibrating else "15 · 摩擦校验、谐波倍率和 MIT 闭环自动调参"
     p = argparse.ArgumentParser(description=f"{name}。默认使能真机并自动运动，离线检查请加 --check-only。",
                                allow_abbrev=False, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    machine = p.add_mutually_exclusive_group()
-    machine.add_argument("--arm", choices=("rs", "dm"),
-                         help="临时覆盖 config/rebotarm.yaml 选择的机型，RS 250 Hz、DM 200 Hz")
-    machine.add_argument("--config", help="临时指定硬件 YAML，沿用该文件的频率")
+    hardware_options(p)
     p.add_argument("--control-mode", choices=("mit",), default="mit", help="两款机型标定时自动使用 MIT")
     default_model = ("读取案例 13 的融合模型" if calibrating
                      else "优先读取案例 14 的齿槽模型，未标定时读取案例 13 的融合模型")
@@ -81,28 +78,14 @@ def options(argv, *, calibrating):
             p.error("不可同时跳过两个真机阶段。只做估算请用 --offline-only")
         if a.apply and not a.offline_only:
             p.error("--apply 仅与 --offline-only 一起使用")
-    custom_config = a.config is not None
-    if a.arm:
-        a.config = f"rebotarm_{a.arm}.yaml"
-    elif not custom_config:
-        # Resolve the selector once so planning and execution use the same file.
-        a.config = str(hardware_config_path())
-    elif Path(a.config).expanduser().is_file():
-        a.config = str(Path(a.config).expanduser().resolve())
-    cfg = load_cfg(a.config)
-    variant = {"gripper_end": "rs", "end_link": "dm"}.get(cfg["end_effector_frame"])
-    if not variant or (a.arm and a.arm != variant):
-        p.error("需要匹配机型的本仓库 B601 硬件配置")
-    # CalibrationController selects MIT locally, including on POS_VEL hardware profiles.
-    a.rate = cfg["rate"] if custom_config else {"rs": 250., "dm": 200.}[variant]
-    a.arm = variant
+    a.arm, a.config, _, a.rate = resolve_hardware(a.arm, a.config)
     if a.speed_deg_s is None:
-        a.speed_deg_s = 6. if calibrating else (15. if variant == "rs" else 22.)
+        a.speed_deg_s = 6. if calibrating else (15. if a.arm == "rs" else 22.)
     low, high = (2., 15.) if calibrating else (10., 45.)
     if not low <= a.speed_deg_s <= high:
         p.error(f"--speed-deg-s 范围为 {low:g} 至 {high:g} °/s")
     if a.identified_urdf is None:
-        a.identified_urdf = default_input(variant, calibrating=calibrating)
+        a.identified_urdf = default_input(a.arm, calibrating=calibrating)
     source = a.identified_urdf = a.identified_urdf.expanduser()
     suffix = ".ripple.urdf" if calibrating else (".initial.mit.yaml" if a.offline_only else ".mit.yaml")
     if not calibrating and not a.offline_only and a.mit_profile:

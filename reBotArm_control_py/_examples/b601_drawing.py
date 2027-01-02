@@ -11,12 +11,14 @@ import time
 
 import numpy as np
 import pinocchio as pin
+import yaml
 
+from . import IDENTIFIED_URDFS
 from .b601_exit import disconnect, operator_home
+from .b601_hardware import hardware_options, resolve_hardware, verify_calibration_source
 from .b601_interactive import local_pair, profile_rate
 from .b601_paths import orbit_steps, rectangle_steps
-from reBotArm_control_py._resources import hardware_config_path
-from reBotArm_control_py.actuator import RebotArm, load_cfg
+from reBotArm_control_py.actuator import RebotArm
 from reBotArm_control_py.controllers.measured_motion import MeasuredMotion, RSArrivalSpeed
 from reBotArm_control_py.controllers.b601 import parking_pose
 from reBotArm_control_py.kinematics import pad_q_for_model
@@ -390,26 +392,25 @@ def positive(value):
 def options(kind, argv):
     circle = kind == "orbit"
     title = "17 · 定姿画圆 / 定尖绕点" if circle else "18 · 笛卡尔直线画矩形"
-    parser = argparse.ArgumentParser(description=title + "。默认只离线检查，只有 --real 会连接并使能。",
+    parser = argparse.ArgumentParser(description=title + "。默认按 rebotarm.yaml 连接真机、使能并自动运动。离线检查加 --check-only。",
                                      allow_abbrev=False, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check-only", action="store_true", help="只做离线 IK、样条、行程与碰撞检查")
     action.add_argument("--sim", action="store_true", help="运行 MuJoCo 闭环仿真，不接设备")
-    action.add_argument("--real", action="store_true", help="实际连接、使能并自动运动，先确认机型、急停、支撑及净空")
-    machine = parser.add_mutually_exclusive_group()
-    machine.add_argument("--arm", choices=("rs", "dm"), help="选择 control_py 机型，无需修改全局 YAML")
-    machine.add_argument("--config", help="control_py 的硬件 YAML 文件，如 rebotarm_dm.yaml")
-    parser.add_argument("--control-mode", choices=("mit", "posvel"), help="省略则按机型配置")
+    action.add_argument("--real", action="store_true", default=argparse.SUPPRESS,
+                        help="显式选择真机（默认），先确认机型、急停、支撑及净空")
+    hardware_options(parser)
+    parser.add_argument("--control-mode", choices=("mit", "posvel"), help="默认有匹配调参时用 MIT，否则按硬件配置")
     parser.add_argument("--rate", type=positive, help="伺服频率 Hz。自动加载时沿用调参频率，否则按机型或 --config")
     parser.add_argument("--no-local-pair", action="store_true",
-                        help="跳过 RS MIT 默认的 calibration/rs/interactive.yaml，仍可手动指定辨识和调参文件")
-    parser.add_argument("--identified-urdf", type=Path, help="本机 Hopcan URDF 或案例 13 的 RS 扩展 URDF，仅 MIT")
+                        help="跳过本机参数自动选择，仍可手动指定辨识和调参文件")
+    parser.add_argument("--identified-urdf", type=Path, help="本机辨识或已标定的 URDF，仅 MIT")
     parser.add_argument("--identified-npz", type=Path, help="静态或配套的两阶段 NPZ，仅 MIT")
-    parser.add_argument("--mit-profile", type=Path, help="15_mit_autotune 生成的 YAML，配合对应的 --identified-urdf")
+    parser.add_argument("--mit-profile", type=Path, help="案例 15 或 16 的 YAML，配合对应的 --identified-urdf")
     parser.add_argument("--policyik-full", action="store_true",
                         help=("本仓库执行 PolicyIK 12 的定尖四段、YZ 和 XY 画圆" if circle else
                               "本仓库执行 PolicyIK 15 的正面和水平面两个正方形") +
-                             "，可显式覆盖图形参数。RS MIT 默认与案例 7、8 共用本机参数")
+                             "，可显式覆盖图形参数")
     parser.add_argument("--planes", nargs="+", choices=("front", "base"),
                         help="默认 front (YZ)，--policyik-full 默认 front base (YZ → XY)")
     parser.add_argument("--cycles", type=int, default=1, help="整组执行次数，0 循环至中断")
@@ -443,8 +444,8 @@ def options(kind, argv):
         args.planes = ["front", "base"] if args.policyik_full else ["front"]
     if circle and args.mode is None:
         args.mode = "both" if args.policyik_full else "circle"
-    if args.real and not (args.arm or args.config):
-        parser.error("真机请明确选择 --arm rs、--arm dm 或 --config")
+    if not hasattr(args, "real"):
+        args.real = not (args.check_only or args.sim or args.start_deg is not None)
     if args.real and args.start_deg is not None:
         parser.error("真机从电机反馈接管，--start-deg 仅用于离线预演")
     if args.start_deg is None:
@@ -452,7 +453,7 @@ def options(kind, argv):
     if args.cycles < 0:
         parser.error("--cycles 不能为负数")
     if not (args.sim or args.real) and args.log_csv:
-        parser.error("只有 --sim 或 --real 能记录反馈")
+        parser.error("只有仿真或真机运行能记录反馈")
     if circle:
         if args.loops < 1 or args.samples_per_loop < 1:
             parser.error("圈数与采样数必须为正整数")
@@ -502,43 +503,57 @@ def save_status(ctrl, args, error):
         print(f"未保存运行结果，{exc}", file=sys.stderr)
 
 
-def _apply_local_pair(args, cfg, mode):
-    # A manual selection is self-contained. Never mix in a different run's gains.
-    if args.no_local_pair or any(value is not None for value in (
-            args.identified_urdf, args.identified_npz, args.mit_profile)):
-        return
-    args.identified_urdf, args.mit_profile = local_pair(dict(cfg, arm_control_mode=mode))
-    if args.mit_profile is not None and args.rate is None:
-        args.rate = profile_rate(args.mit_profile)
-
-
-def run(kind, args):
-    config = args.config
-    if args.arm:
-        config = f"rebotarm_{args.arm}.yaml"
-    elif config and Path(config).is_file():
-        config = str(Path(config).resolve())
-    elif config is None:
-        config = hardware_config_path()
-    cfg = load_cfg(config)
-    arm = {"gripper_end": "rs", "end_link": "dm"}.get(cfg["end_effector_frame"])
-    if arm is None or (args.arm and args.arm != arm):
-        raise ValueError("请使用匹配机型的 control_py B601 配置")
-    mode = args.control_mode or cfg["arm_control_mode"]
-    # Resolve once for planning, execution, startup output and the status file.
-    _apply_local_pair(args, cfg, mode)
-    rate = args.rate or ({"rs": 250., "dm": 200.}[arm] if args.arm else cfg["rate"])
+def _controller(args, mode, rate, urdf, profile):
+    """Construct and validate offline. No connection is opened until execute()."""
     sim = None
     if args.sim:
         from reBotArm_control_py.simulation.plant import SimulatedArm, SimulationOptions
         options = SimulationOptions(rate_hz=rate, delay_steps=round(.004 * rate))
-        sim = SimulatedArm(arm, np.deg2rad(args.start_deg), hw_yaml=config, options=options)
-    robot = sim if args.sim else RebotArm(config, rate=rate)
+        sim = SimulatedArm(args.arm, np.deg2rad(args.start_deg), hw_yaml=args.config, options=options)
+    robot = sim if args.sim else RebotArm(args.config, rate=rate)
     ctrl = DrawingController(robot, arm_control_mode=mode,
                              limits=MotionLimits(velocity=np.deg2rad(args.max_joint_speed_deg_s)),
-                             identified_urdf=args.identified_urdf, identified_npz=args.identified_npz,
-                             mit_profile=args.mit_profile)
+                             identified_urdf=urdf, identified_npz=args.identified_npz, mit_profile=profile)
+    return ctrl, sim
+
+
+def _select_controller(args, cfg, rate):
+    mode = args.control_mode or cfg["arm_control_mode"]
+    # Explicit files and an operator-pinned RS pair must validate as supplied.
+    # Never silently replace a manual selection with a different calibration.
+    manual = any(p is not None for p in (args.identified_urdf, args.identified_npz, args.mit_profile))
+    if not (args.no_local_pair or manual or args.control_mode == "posvel"):
+        args.identified_urdf, args.mit_profile = local_pair(dict(cfg, arm_control_mode=mode))
+        if args.mit_profile is None:
+            # Only the published outputs from 15 and 16, never offline estimates,
+            # backups or a cross-product of files from different runs.
+            fit = IDENTIFIED_URDFS[args.arm]
+            for model in (fit.with_suffix(".ripple.urdf"), fit, fit.with_suffix(".policyik.urdf")):
+                profile = model.with_suffix(".mit.yaml")
+                if not profile.is_file():
+                    continue
+                try:
+                    ctrl, sim = _controller(args, "mit", args.rate or rate, model, profile)
+                    if model != fit and fit.is_file():
+                        verify_calibration_source(fit, model, ctrl)
+                except (ValueError, OSError) as exc:
+                    print(f"跳过不匹配的调参 {profile}，{exc}", file=sys.stderr)
+                    continue
+                args.identified_urdf, args.mit_profile = model, profile
+                return ctrl, sim
+    if args.mit_profile is not None:
+        mode = args.control_mode or "mit"
+        rate = args.rate or profile_rate(args.mit_profile)
+    return _controller(args, mode, args.rate or rate, args.identified_urdf, args.mit_profile)
+
+
+def run(kind, args):
+    args.arm, args.config, cfg, rate = resolve_hardware(args.arm, args.config)
+    ctrl, sim = _select_controller(args, cfg, rate)
+    arm, robot, mode = args.arm, ctrl.rebotarm, ctrl._arm_control_mode
+    args.control_mode, args.rate = mode, robot.rate
     label = "真机" if args.real else "MuJoCo" if args.sim else "仅离线规划"
+    print(f"硬件配置 {args.config}", flush=True)
     print(f"{label}  B601-{arm.upper()}  {mode.upper()}  {robot.rate:g} Hz   "
           f"关节峰速上限 {args.max_joint_speed_deg_s:g} °/s   {cfg['end_effector_frame']}", flush=True)
     if args.policyik_full:
@@ -608,7 +623,7 @@ def main(kind, argv=None):
     except KeyboardInterrupt as exc:
         print(f"\n{str(exc) or '已中断，回零未确认'}。请检查设备状态和支撑。", file=sys.stderr)
         return 130
-    except (RuntimeError, ValueError, ImportError, OSError) as exc:
+    except (RuntimeError, ValueError, TypeError, KeyError, ImportError, OSError, yaml.YAMLError) as exc:
         print(f"未完成，{exc}", file=sys.stderr)
         return 1
     return 0

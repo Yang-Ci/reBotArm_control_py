@@ -90,6 +90,14 @@ class SimulatedGroup:
     def motion_feedback_age(self):
         return self.robot.feedback_age
 
+    @property
+    def motion_feedback_velocity(self):
+        return self.robot.feedback[1].copy()
+
+    @property
+    def motion_feedback_torque(self):
+        return self.robot.feedback_torque.copy()
+
     def read_motion_feedback(self, max_age, *, enabled_joints=None):
         if self.robot.feedback_age > max_age or not np.isfinite(self.robot.feedback_age):
             raise RuntimeError("stale feedback")
@@ -176,7 +184,10 @@ class SimulatedArm:
         # position sensor, not the physical link or its mechanical stop.
         self._bias = np.asarray(options.encoder_bias_rad)
         self.feedback = (self.reference + self._bias, np.zeros(6))
-        self._delay = deque([self.feedback] * (options.delay_steps + 1), maxlen=options.delay_steps + 1)
+        # A tuned MIT drive needs velocity and torque from the same feedback frame.
+        self.feedback_torque = self.applied.copy()
+        frame = (*self.feedback, self.feedback_torque)
+        self._delay = deque([frame] * (options.delay_steps + 1), maxlen=options.delay_steps + 1)
         self.feedback_age = self.dt * options.delay_steps
         self.callback = None
         self.control_loop_active = self.connected = False
@@ -246,8 +257,8 @@ class SimulatedArm:
             mj.mj_step(m, d)
         if not np.isfinite(d.qpos).all() or not np.isfinite(d.qvel).all():
             raise RuntimeError("Non-finite MuJoCo state")
-        self._delay.append((d.qpos + self._bias, d.qvel.copy()))
-        q, v = self._delay[0]
+        self._delay.append((d.qpos + self._bias, d.qvel.copy(), self.applied.copy()))
+        q, v, self.feedback_torque = self._delay[0]
         q = q + self._random.normal(0, self.options.encoder_std, 6)
         v = v + self._random.normal(0, 20 * self.options.encoder_std, 6)
         if self.options.position_step:

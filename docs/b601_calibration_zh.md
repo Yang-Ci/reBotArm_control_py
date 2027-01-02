@@ -1,5 +1,7 @@
 # B601 齿槽标定、MIT 调参与已测参数复用
 
+**推荐顺序为 13 → 14 → 15 → 17 或 18。** 13 默认按 [rebotarm.yaml](../config/rebotarm.yaml) 选择机型，真机采集前分别确认 `START` 和 `DYNAMIC`。14、15、17、18 默认使能真机并自动运动。离线检查请加 `--check-only`。已有同机 PolicyIK 结果时可用 [16](#已经跑过其他本地-policyik-标定) 迁移，正常采集流程跳过 16。
+
 已有参数可以[直接运行案例 7、8、9、10、11、12](#案例-789101112-共用本机参数)或[复测案例 18](#用现有参数复测案例-18)。重新采集请看[从头采集并复测 18](#从头采集并复测-18)和[取消、回零与保持](#取消回零与保持)。
 
 ## 案例 14 和 15 自动选择机型
@@ -11,7 +13,7 @@
 | `rebotarm_rs.yaml` | 250 Hz | `calibration/rs/ReBot_Arm_RS_identified.urdf` |
 | `rebotarm_dm.yaml` | 200 Hz | `calibration/dm/ReBot_Arm_DM_identified.urdf` |
 
-先完成对应机型的案例 13，参见 [DM 采集](b601_hardware_zh.md#dm-参数辨识)或 [RS 采集](#从头采集并复测-18)。使用默认输出路径后，以下命令加了 `--check-only`，只检查模型、进场、扫动及回零路径。程序打印选中的机型、频率、输入和输出路径，不会连接设备或生成标定文件。
+先完成对应机型的[案例 13](../example/13_gravity_identification.py)，参见 [DM 采集](b601_hardware_zh.md#dm-参数辨识)或 [RS 采集](#从头采集并复测-18)。使用默认输出路径后，以下命令加了 `--check-only`，只检查模型、进场、扫动及回零路径。程序打印选中的机型、频率、输入和输出路径，不会连接设备或生成标定文件。
 
 ```bash
 uv run --frozen --python 3.11 python example/14_ripple_calibrate.py --check-only
@@ -125,7 +127,7 @@ RS 案例 11、12 使能前后读取位置寄存器完成接管。启动渐入�
 
 ## 用现有参数复测案例 18
 
-同一终端先执行离线检查。案例 18 默认加载上节选定的配套参数，检查从零位出发的进场、正面与水平面两组方形、转场和回零。没有 `interactive.yaml` 时沿用标称动力学和硬件增益。
+同一终端先执行离线检查。案例 18 默认加载上节选定的配套参数，检查从零位出发的进场、正面与水平面两组方形、转场和回零。没有 `interactive.yaml` 时[自动查找本机配套参数](b601_shapes_zh.md#如何选择模型和调参文件)，无匹配结果时沿用标称动力学和硬件增益。
 
 ```bash
 cd ~/reBotArm_control_py
@@ -174,7 +176,7 @@ PY=.venv-b601/bin/python
 cd ~/reBotArm_control_py
 PY=.venv-b601/bin/python
 FIT=calibration/rs/rs_run01
-"$PY" example/13_rs_gravity_identification.py --all --channel can0 --speed 1.0 --output "$FIT.npz" --dry-run
+"$PY" example/13_rs_gravity_identification.py --all --channel can0 --speed 1.0 --output "$FIT.npz" --check-only
 ```
 
 **RS 现场净空检查**　按[修订计划](https://github.com/hopcan/Parameter-Identification/pull/2)和标准空夹爪碰撞网格计算，负向预偏移时，`order=32` 的绿色外壳与电机外壳净距约 6.61 mm，`order=81` 的绿色外壳与螺钉净距约 8.25 mm。上述数值仅针对对应零件。零位的外壳与电机件间隙仍只有约 0.79 mm。仿真未覆盖装配、线缆和跟踪误差，未核实这些位置的实物净空前不要开始真机采集。
@@ -215,7 +217,7 @@ FIT=calibration/rs/rs_run01
 
 ### 3. 逐项采集齿槽、调参和画方形
 
-先用本步的 `--check-only` 核对新模型和路径。**14、15 默认运行真机，18 需要显式添加 `--real` 才会连接真机。** 确认现场条件后单独执行对应的真机命令。确认本步正常退出且输出文件可用，再做下一步。
+先用本步的 `--check-only` 核对新模型和路径。**14、15、18 默认使能真机并自动运动。** 确认现场条件后逐项执行，确认本步正常退出且输出文件可用，再做下一步。
 
 #### 第 3 项　六轴齿槽标定
 
@@ -275,25 +277,29 @@ FIT=calibration/rs/rs_run01
 
 ## 已经跑过其他本地 PolicyIK 标定
 
-只需导入一次。请将下面的路径替换为原始辨识文件和对应的 PolicyIK 配置路径。导入程序全程离线，无真机模式。它读取 YAML 相对路径 `calibration_dir` 中唯一的 URDF，核对六轴顺序、电机、ID、频率和基础辨识内容。它忽略新增的齿槽标签与相应的校验值差异，保留原模型所有字节。运行时无需原仓库。
+**16 只导入文件，不连接真机。** 适合在 PolicyIK 做过齿槽标定和 MIT 调参，想在本 SDK 复用结果的用户。需要的是同一台机械臂、同一轮标定的原始辨识 URDF 和对应的 PolicyIK 配置与模型。没有这些文件可以跳过 16。请勿把仓库自带的示例标定当作本机实测结果。
+
+默认按 `config/rebotarm.yaml` 选机型，在同级 `Rebot-PolicyIK/config/` 中查找 `rebotarm_rs.yaml` 或 `rebotarm_dm.yaml`，与本机案例 13 的默认输出核对。保存在其他位置时可指定路径。下方命令只核对，不写文件。
 
 ```bash
 cd ~/reBotArm_control_py
 PY=.venv-b601/bin/python
 FIT=calibration/rs/rs_run01
 SRC=../Rebot-PolicyIK/config/rebotarm_rs.yaml
-"$PY" example/16_import_policyik_calibration.py --source-config "$SRC" --identified-urdf "$FIT.urdf"
+"$PY" example/16_import_policyik_calibration.py --source-config "$SRC" --identified-urdf "$FIT.urdf" --check-only
 ```
 
-另存时加 `--apply`。默认以 `$FIT.policyik` 为前缀。相同内容可重复核对，已有不同内容时换用 `--output-prefix`。更换设备、零点、负载或夹爪后需复核适用性。文件匹配本身无法证明机械状态未变化。
+去掉 `--check-only` 即可导入，旧的 `--apply` 仍可使用。程序读取 YAML 指定的 `calibration_dir` 中唯一的 URDF，核对关节限位、轴序、电机、ID、频率和基础辨识内容，比较时只忽略新增的齿槽标签和对应校验值。导入后无需原仓库。
+
+以上自定义文件名会生成 `$FIT.policyik.urdf` 和 `$FIT.policyik.mit.yaml`，在 17、18 中用 `--identified-urdf` 和 `--mit-profile` 指定。按默认路径导入的文件可由 17、18 自动选择。相同内容可重复导入，已有不同内容时请另选 `--output-prefix`。更换设备、零点、负载或夹爪后需复核适用性。
 
 ## 以后需要重新采集时
 
 | 脚本 | 输入 | 产物 |
 | --- | --- | --- |
-| [13_rs_gravity_identification.py](../example/13_rs_gravity_identification.py) · [13_dm_gravity_identification.py](../example/13_dm_gravity_identification.py) | 原始静态和动态记录 | [RS 融合辨识文件](b601_shapes_zh.md#rs-从头采集和试机) · [DM 两阶段辨识文件](b601_hardware_zh.md#dm-参数辨识) |
+| [13_gravity_identification.py](../example/13_gravity_identification.py) | 原始静态和动态记录 | [RS 融合辨识文件](b601_shapes_zh.md#rs-从头采集和试机) · [DM 两阶段辨识文件](b601_hardware_zh.md#dm-参数辨识) |
 | [14_ripple_calibrate.py](../example/14_ripple_calibrate.py) | 本机原始融合 URDF | `*.ripple.urdf` |
-| [15_mit_autotune.py](../example/15_mit_autotune.py) | 含谐波的 URDF | `*.ripple.mit.yaml` |
+| [15_mit_autotune.py](../example/15_mit_autotune.py) | 案例 14 或 13 的 URDF | 同名前缀的 `*.mit.yaml` |
 | [18_cartesian_square_lin.py](../example/18_cartesian_square_lin.py) | 同一对 URDF、YAML | 两面方形轨迹、CSV 和状态文件 |
 
 ### 只继续调参

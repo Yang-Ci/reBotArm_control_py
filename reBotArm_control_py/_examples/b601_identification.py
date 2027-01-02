@@ -10,12 +10,13 @@ import sys
 
 import numpy as np
 import pinocchio as pin
+import yaml
 
 from . import PROJECT_ROOT as ROOT, dm_identification as dm, hopcan_dynamic as dynamic
 from . import rs_urdf_export as rs
+from .b601_hardware import hardware_options, resolve_hardware
 from .hopcan import CONFIGS, ENV, JOINTS, REVISION, STATIC_DIR, fixed_template
 from .hopcan_session import Capture, StaticPlan, TARGETS, read_pairs, save_pairs
-from reBotArm_control_py.actuator import load_cfg
 from reBotArm_control_py.dynamics.identified_rs import (
     DEFAULT_RS_IDENTIFICATION, bind_identified_rs_model, load_identified_rs_model,
 )
@@ -72,15 +73,25 @@ def fit(arm, pairs, work, output, native):
 
 
 def parse_args(arm, argv):
+    # The two motor families have different transport and export options. Resolve
+    # the hardware before building that part of the CLI, even for offline checks.
+    common = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    selectable = arm is None
+    config = None
+    if selectable:
+        hardware_options(common)
+        choice, _ = common.parse_known_args(argv)
+        arm, config = choice.arm, choice.config
+    arm, config, hardware, _ = resolve_hardware(arm, config)
     label = arm.upper()
     parser = argparse.ArgumentParser(
-        description=f"13 · B601-{label} 原装空夹爪双向静态采集、动态训练和验证。无参数时只预览。",
-        allow_abbrev=False)
+        description=f"13 · B601-{label} 原装空夹爪。默认真机静态和动态采集，分阶段确认。离线预演加 --check-only。",
+        parents=[common], allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-disabled", action="store_true",
                       help="连接设备检查七轴失能反馈，不使能、不运动、不写零点")
     mode.add_argument("--collect", "--static", action="store_true", help=f"{label} 双向静态采集，100 组")
-    mode.add_argument("--all", action="store_true", help="先做静力学，再用本轮结果做动力学辨识")
+    mode.add_argument("--all", action="store_true", help="静态和动态两阶段辨识（默认）")
     parser.add_argument("--auto-real", action="store_true",
                         help="与 --all 一起在现场终端启动真机，静态和动态间不询问，导出后退出")
     mode.add_argument("--dynamic", action="store_true",
@@ -88,16 +99,16 @@ def parse_args(arm, argv):
     if arm == "rs":
         mode.add_argument("--export-urdf", nargs="?", type=Path, metavar="NPZ", const=RS_STATIC,
                           help="已有静态或融合 NPZ 离线转成扩展 URDF，省略 NPZ 使用内置 121 版")
-        parser.add_argument("--channel", default="can0", help="RS CAN 接口，默认 can0")
     else:
         mode.add_argument("--export-urdf", type=Path, metavar="NPZ", help="离线转换已有 DM 两阶段实机 NPZ")
-        parser.add_argument("--channel", default=load_cfg("rebotarm_dm.yaml")["channel"],
-                            help="DM 串口，默认读取 config/rebotarm_dm.yaml")
         parser.add_argument("--baudrate", "--baud", type=int, default=921600, help="DM 串口波特率，默认 921600")
+    parser.add_argument("--channel", default=hardware["channel"],
+                        help=f"临时指定通信通道，当前配置为 {hardware['channel']}")
     mode.add_argument("--fit", type=Path, metavar="CSV", help=f"只拟合已有的 Hopcan {label} 双向数据，不连接设备")
     mode.add_argument("--fit-dynamic", nargs=2, type=Path, metavar=("TRAIN", "VAL"),
                       help=f"离线融合已有 Hopcan {label} 训练和验证记录 NPZ，不连接设备")
-    parser.add_argument("--dry-run", action="store_true", help="仅预览计划，不连接设备（无模式时默认）")
+    parser.add_argument("--check-only", action="store_true", help="只预演所选阶段，默认检查静态和动态，不连接设备")
+    parser.add_argument("--dry-run", action="store_true", help="兼容原预演命令，单独使用时仅检查静态计划")
     parser.add_argument("--resume", type=Path, metavar="DIR", help="续采静态会话，可与 --all 合用")
     parser.add_argument("--static-params", type=Path, help="为动态阶段指定本机静力学 NPZ")
     parser.add_argument("--hopcan-dir", type=Path,
@@ -107,7 +118,14 @@ def parse_args(arm, argv):
         ("DM 静态只输出 .npz。两阶段可选 " if arm == "dm" else "RS 静态和两阶段均可选 ")
         + ".npz（同时导出 URDF）或 .urdf（仅导出 URDF）。--export-urdf 只能指定 .urdf"))
     args = parser.parse_args(argv)
-    args.arm = arm
+    args.arm, args.config, args.hardware = arm, config, hardware
+    args.selectable = selectable
+    # A plain --resume continues the original static-only workflow. --all is
+    # kept on the printed resume command for a two-stage session.
+    if not any((args.all, args.collect, args.dynamic, args.fit, args.fit_dynamic, args.export_urdf,
+                args.check_disabled, args.resume, args.dry_run, args.auto_real)):
+        args.all = True
+    args.dry_run = args.dry_run or args.check_only
     if not args.channel.strip() or (arm == "dm" and args.baudrate <= 0):
         parser.error("请核对通信通道和波特率")
     if args.auto_real and (not args.all or args.dry_run):
@@ -162,6 +180,7 @@ def validate_output(args, output, use_dynamic):
 def run(args, script):
     arm = args.arm
     capture = Capture(args)
+    print(f"B601-{arm.upper()} · 配置 {args.config} · 通道 {args.channel}", flush=True)
     if args.check_disabled:
         print("仅检查七轴失能反馈，不使能、不发运动指令、不写零点。", flush=True)
         hottest = capture.check_disabled(report=True)
@@ -176,6 +195,8 @@ def run(args, script):
     use_dynamic = bool(args.all or args.dynamic or args.fit_dynamic)
     use_static = bool(args.collect or args.all or args.resume or args.fit)
     preview = args.dry_run or not (use_static or use_dynamic)
+    if not preview and not (args.fit or args.fit_dynamic or args.auto_real):
+        print("真机辨识 · 现场确认后将使能并自动运动。仅离线预演请加 --check-only。", flush=True)
     if args.auto_real:
         if not sys.stdin.isatty():
             raise RuntimeError("自动真机辨识须从现场终端启动")
@@ -229,6 +250,8 @@ def run(args, script):
         work.mkdir(parents=True)
     print("会话目录", work, flush=True)
     base = [sys.executable, str(Path(script).resolve())]
+    if args.selectable:
+        base.extend(["--config", args.config])
     channel = ["--channel", args.channel]
     if arm == "dm":
         channel += ["--baudrate", str(args.baudrate)]
@@ -273,7 +296,7 @@ def main(arm, script, argv=None):
     try:
         run(parse_args(arm, argv), script)
         return 0
-    except (KeyboardInterrupt, EOFError, OSError, ValueError, TypeError, KeyError, RuntimeError,
+    except (KeyboardInterrupt, EOFError, OSError, ValueError, TypeError, KeyError, RuntimeError, yaml.YAMLError,
             subprocess.CalledProcessError) as exc:
         print(f"未完成 · {exc or '已中断'}", file=sys.stderr)
         return 1

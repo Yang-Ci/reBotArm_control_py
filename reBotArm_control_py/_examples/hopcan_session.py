@@ -16,7 +16,6 @@ import numpy as np
 import yaml
 
 from .hopcan import ENV, JOINTS, PLAN_HASHES, STATIC_DIR, static_config, verified_bytes
-from reBotArm_control_py.actuator import load_cfg
 from reBotArm_control_py.trajectory.collision import CollisionChecker
 
 
@@ -57,16 +56,17 @@ class Capture:
         self.arm = args.arm
         self.channel = args.channel
         self.baudrate = getattr(args, "baudrate", None)
-        self.cfg = load_cfg(f"rebotarm_{self.arm}.yaml")
+        self.cfg = args.hardware
+        actual = [(j.motor_id, j.feedback_id, j.model, j.vendor) for j in self.cfg["joints"]]
         if self.arm == "dm":
-            expected = [(n, n + 16, "4340P" if n <= 3 else "4310") for n in range(1, 8)]
-            actual = [(j.motor_id, j.feedback_id, j.model) for j in self.cfg["joints"]]
-            if actual != expected or any(j.vendor != "damiao" for j in self.cfg["joints"]):
-                raise ValueError("请核对 DM 七轴电机型号和反馈 ID，须与 Hopcan 的原装配置一致")
+            expected = [(n, n + 16, "4340P" if n <= 3 else "4310", "damiao") for n in range(1, 8)]
             self.transport = ["--transport", "serial", "--channel", self.channel,
                               "--baudrate", str(self.baudrate)]
         else:
+            expected = [(n, 0xfd, "rs-06" if n <= 3 else "rs-00", "robstride") for n in range(1, 8)]
             self.transport = ["--transport", "pcan", "--channel", self.channel]
+        if actual != expected:
+            raise ValueError(f"请核对 {self.arm.upper()} 七轴电机型号和反馈 ID，须与 Hopcan 的原装配置一致")
 
     def check_disabled(self, *, report=False, entry=None):
         """Check seven fresh disabled motors, without enabling or writing zero points."""

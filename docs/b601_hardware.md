@@ -4,13 +4,19 @@
 
 Run commands from the repository root. For offline use, start with the [MuJoCo example](../example/23_sim_b601_motion.py).
 
-[Import a measured PolicyIK pair](../example/16_import_policyik_calibration.py) or use [14 cogging calibration](../example/14_ripple_calibrate.py) and [15 MIT tuning](../example/15_mit_autotune.py). Both read [rebotarm.yaml](../config/rebotarm.yaml) and select MIT for calibration (RS 250 Hz, DM 200 Hz). **Both enable motors and move the arm by default.** After example 13 saves its two-stage fit, use `--check-only` for [offline planning](../example/README.md#参数辨识与标定--identification-and-calibration). See the [calibration and reuse guide](b601_calibration_zh.md).
+Examples 13–18 use [rebotarm.yaml](../config/rebotarm.yaml) to select RS or DM. [Example 13](../example/13_gravity_identification.py) defaults to two-stage hardware identification. Confirm `START` for static measurements and `DYNAMIC` for dynamic measurements. The full workflow requires a compatible [Hopcan checkout](#dm-identification). Use `--check-only` to preview both stages or `--static --check-only` for just the bundled plan. The legacy `--dry-run` option alone previews the static plan.
+
+[14 cogging calibration](../example/14_ripple_calibrate.py) and [15 MIT tuning](../example/15_mit_autotune.py) select MIT (RS 250 Hz, DM 200 Hz). **Both enable motors and move the arm by default.** After 13 saves its two-stage fit, use `--check-only` for [offline planning](../example/README.md#参数辨识与标定--identification-and-calibration).
+
+After 13 → 14 → 15, go directly to 17 or 18. [Example 16](../example/16_import_policyik_calibration.py) is optional. It imports existing PolicyIK results for the same arm and saves a separate model and MIT profile by default. It never opens a hardware connection. Use `--check-only` to validate without saving. See the [calibration guide](b601_calibration_zh.md).
 
 RS examples 7, 8, 9, 10, 11 and 12 use the model and MIT profile selected in [the local configuration](b601_calibration_zh.md#案例-789101112-共用本机参数) at `calibration/rs/interactive.yaml`. **Running these examples without arguments enables the hardware.** Before hand guiding, support the unloaded arm and prepare a support at home.
 
 In RS examples 9–12, stop the arm and clear the entire return path before pressing `q` or Ctrl+C. The controller follows a direct quintic return to 0° on all six axes. It skips the full path preflight and checks each proposed step against the collision model before sending it. A blocked step can pause the return partway through. To confirm home, every axis must report a position within ±1° after the first complete set of zero commands and no later than 0.5 s after that write. The controller disables immediately on confirmation.
 
-[Example 17](../example/17_tcp_point_orbit.py) draws circles or pivots about a fixed TCP. [Example 18](../example/18_cartesian_square_lin.py) follows four straight edges. Both default to offline planning. In RS MIT mode they automatically use the same `calibration/rs/interactive.yaml` pair as examples 7–12. Use `--policyik-full` for the complete PolicyIK paths. To override the pair, pass matching `--identified-urdf` and `--mit-profile` files. See the [setup and test guide](b601_shapes_zh.md) before using `--real`, which enables the motors and starts motion automatically. Use `--sim` for an in-memory MuJoCo run.
+[Example 17](../example/17_tcp_point_orbit.py) draws circles or pivots about a fixed TCP. [Example 18](../example/18_cartesian_square_lin.py) follows four straight edges. **Both enable the arm and move automatically by default.** Read the [setup guide](b601_shapes_zh.md) first. Use `--check-only` for offline planning, `--sim` for MuJoCo and `--policyik-full` for the complete paths.
+
+An RS MIT pair pinned in `calibration/rs/interactive.yaml` takes priority. Otherwise, both models use MIT when the local files from 15 or 16 match. With no matching pair, the configured control mode applies. Pass `--no-local-pair` to skip discovery. A manual selection using `--identified-urdf` and `--mit-profile` must validate before connecting.
 
 `RebotArmEndPose` retains `start()`, `move_to_ik()`, `move_to_traj()` and `end()`. Point-to-point IK now follows a synchronized, jerk-limited path checked against the floor and robot geometry. `move_to_pose()` accepts a free-orientation target with `position_only=True`. `move_linear_pose()` keeps the current orientation when RPY is omitted. Use `follow_joint_trajectory()` for explicit waypoints. A successful submission accepts a plan. Check `wait_until_idle(timeout)` for measured arrival and `last_error` for a rejection or fault. Positions are in metres, angles in radians and times in seconds.
 
@@ -39,8 +45,8 @@ An explicit `--params FILE` takes priority over a local `calibration/dm/dm_real_
 Preview the bundled static plan or both stages offline. The second command needs a local [Hopcan checkout](https://github.com/hopcan/Parameter-Identification/tree/b7fda9b10dbfb496b41e1b132d32cc1034b23375). Pass the repository root or its dynamic directory with `--hopcan-dir`.
 
 ```bash
-uv run --frozen --python 3.11 python example/13_dm_gravity_identification.py --dry-run
-uv run --frozen --python 3.11 --extra identification python example/13_dm_gravity_identification.py --all --dry-run --hopcan-dir ~/hopcan-b601
+uv run --frozen --python 3.11 python example/13_gravity_identification.py --arm dm --static --check-only
+uv run --frozen --python 3.11 --extra identification python example/13_gravity_identification.py --arm dm --check-only --hopcan-dir ~/hopcan-b601
 ```
 
 The static collector takes 100 paired poses from [101 candidates](../third_party/hopcan_static/README.md#dm-plan). Training and validation use 3,454 and 1,326 commands respectively. The preview checks command limits, approach poses, interpolated transfers and self-collisions. Independent DM joint tracking may differ from the preview.
@@ -49,7 +55,7 @@ The static collector takes 100 paired poses from [101 candidates](../third_party
 
 **Dynamic acquisition writes to motor RAM.** Before enabling the motors for each training or validation run, Hopcan writes the POS_VEL speed and position gains from its dynamic `config/rebotDM.yaml` and checks the readback. Both `--dry-run` and `--check-disabled` skip these writes.
 
-Sessions go to `logs/dm_gravity_identification/`. Preview a previous session with `--resume DIR --dry-run`. Use only records from the same arm, zero and payload. `--fit CSV`, `--fit-dynamic TRAIN.npz VAL.npz --static-params STATIC.npz` and `--export-urdf FUSED.npz` process existing records without connecting hardware.
+Sessions go to `logs/dm_gravity_identification/`. Preview a previous session with `--resume DIR --check-only`. Use only records from the same arm, zero and payload. `--fit CSV`, `--fit-dynamic TRAIN.npz VAL.npz --static-params STATIC.npz` and `--export-urdf FUSED.npz` process existing records without connecting hardware.
 
 The static fit produces `calibration/dm/dm_static_robust_wls.npz`. Two-stage fits that pass the checks produce `ReBot_Arm_DM_identified.urdf`, `dm_real_identified_params.npz` and a matching fixed-gripper reference for examples 11 and 12. The NPZ preserves the independent gravity and bias fit. If excitation is insufficient, inspect the session report. The program leaves candidate results in the session and does not install them. Examples 17 and 18 also run without calibration.
 
@@ -69,7 +75,7 @@ The current RS URDF uses measured masses and centers of mass. The model totals 6
 
 ## RS gravity calibration
 
-Use `--resume SESSION --dry-run` with [Example 13](../example/13_rs_gravity_identification.py) to check saved progress offline. With the arm supported and disabled, other controllers stopped and the workspace clear, run `--check-disabled --channel can0` separately for signed motor angles. This opens CAN and temporarily switches active reporting on and off without enabling the motors, commanding motion or writing zero points.
+Use `--resume SESSION --check-only` with [Example 13](../example/13_rs_gravity_identification.py) to check saved progress offline. With the arm supported and disabled, other controllers stopped and the workspace clear, run `--check-disabled --channel can0` separately for signed motor angles. This opens CAN and temporarily switches active reporting on and off without enabling the motors, commanding motion or writing zero points.
 
 For one attended run, use `--all --auto-real` in a local terminal. **The motors may enable and move without further input.** The arm must start in its normal supported position with an empty gripper. Before launching each batch, the wrapper checks disabled feedback, stillness, faults, temperature and the approach from the measured arm pose. It no longer compares all seven motor positions to a fixed zero window. The run ends after static identification, dynamic training, validation and model export. It does not run the ripple calibration, MIT tuning or drawing examples. Resume only on the same unit with the original zero points and configuration.
 
@@ -97,7 +103,7 @@ Both stages use the same six-axis, fixed-gripper RS model and [Hopcan MIT collec
 ```bash
 uv sync --extra identification --locked
 git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~/hopcan-b601
-.venv/bin/python example/13_rs_gravity_identification.py --dynamic --dry-run
+.venv/bin/python example/13_rs_gravity_identification.py --dynamic --check-only
 ```
 
 Use `--dynamic` to keep the bundled 121-pose gravity fit, add `--static-params FILE` to reuse a personal fit, or use `--all` to measure both on the same arm. `--static` retains the original static-only workflow. Review the full workspace and return path before hardware use. Interactive mode asks for `DYNAMIC` before collection. Using `--all --auto-real` skips both operator prompts. Both modes automatically re-enable between training and validation. Maintain independent support, a clear workspace and emergency-stop supervision throughout.

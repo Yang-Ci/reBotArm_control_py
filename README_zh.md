@@ -40,9 +40,9 @@ uv run --frozen --python 3.11 --extra simulation python example/23_sim_b601_moti
 | 计算正解或逆解 | [案例 05](example/05_fk.py) · [案例 06](example/06_ik.py) |
 | 用平滑轨迹到达目标位姿 | [案例 08](example/08_ik_trajectory.py) · [接口与单位](docs/b601_motion_zh.md) |
 | 重力补偿、手动拖动与阻抗 | [案例 09–12 的硬件说明](docs/b601_hardware_zh.md) |
-| 识别或导入动力学参数 | [RS 案例 13](example/13_rs_gravity_identification.py) · [DM 案例 13](example/13_dm_gravity_identification.py) · [RS 和 DM 外部辨识](docs/b601_motion_zh.md#4-使用自己的辨识文件) |
+| 识别或导入动力学参数 | [案例 13 自动选择 RS 或 DM](example/13_gravity_identification.py) · [案例 16 迁移 PolicyIK 参数](docs/b601_calibration_zh.md#已经跑过其他本地-policyik-标定) · [外部辨识](docs/b601_motion_zh.md#4-使用自己的辨识文件) |
 | 画圆、定尖和画矩形 | [案例 17、18](docs/b601_shapes_zh.md) |
 
-**真机操作前请先阅读[硬件说明](docs/b601_hardware_zh.md)。** 案例 02 会写入零点。案例 14、15 默认使能真机并自动运动，离线检查需加 `--check-only`。部分控制案例启动后会使能电机，退出时可能自动回零。案例 11、12 的 `--preflight` 会访问硬件。
+**真机操作前请先阅读[硬件说明](docs/b601_hardware_zh.md)。** 案例 02 会写入零点。案例 11、12 的 `--preflight` 会访问硬件。案例 13 默认分阶段确认后采集，14、15、17、18 默认使能真机并自动运动，退出时可能自动回零。离线检查加 `--check-only`。16 只导入文件，不连接设备。
 
 [RS 官方教程](https://wiki.seeedstudio.com/cn/rebot_arm_b601_rs_pinocchio_meshcat/) · [DM 官方教程](https://wiki.seeedstudio.com/cn/rebot_arm_b601_dm_pinocchio_meshcat/)

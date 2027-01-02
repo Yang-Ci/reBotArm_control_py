@@ -4,17 +4,23 @@
 
 下列命令均从仓库根目录执行。请先阅读对应机型的说明。只想查看运动效果时，请先用[离线仿真](../example/23_sim_b601_motion.py)。
 
+案例 13–18 默认按 [rebotarm.yaml](../config/rebotarm.yaml) 选择 RS 或 DM。[13 参数辨识](../example/13_gravity_identification.py) 默认运行真机静态、动态两阶段，分别在终端确认 `START` 和 `DYNAMIC`。完整流程需要[配套的 Hopcan 仓库](#动态阶段准备)。`--check-only` 只检查两阶段计划，`--static --check-only` 只检查随包静态计划。
+
 [14 齿槽标定](../example/14_ripple_calibrate.py) 和 [15 MIT 自动调参](../example/15_mit_autotune.py) **默认连接真机并自动运动**，按 [rebotarm.yaml](../config/rebotarm.yaml) 选择机型并自动使用 MIT（RS 250 Hz，DM 200 Hz）。完成案例 13 的默认两阶段辨识后，可加 `--check-only` 进行[离线检查](b601_calibration_zh.md#案例-14-和-15-自动选择机型)。
+
+本机标定按 13 → 14 → 15 进行，完成后直接运行 17 或 18。[16 导入 PolicyIK 参数](b601_calibration_zh.md#已经跑过其他本地-policyik-标定) 供已有同机标定结果的用户选用，只处理文件，默认核对后另存，加 `--check-only` 只核对。
 
 [案例 7、8、9、10、11、12](b601_calibration_zh.md#案例-789101112-共用本机参数) 可通过 `calibration/rs/interactive.yaml` 共用一对 RS 辨识模型和调参文件。原命令即可启动。**无参数启动会使能真机。** RS 拖动案例 9、10、11、12 确认回零后直接失能，请托稳空载机械臂，提前备好零位承托并清空回程。
 
 `RebotArmEndPose` 保留 `start()`、`move_to_ik()`、`move_to_traj()` 和 `end()`。普通 IK 已带同步限速、限加速度、限 jerk 和整段碰撞检查。新接口包括 `move_to_pose()`、`move_linear_pose()`、`follow_joint_trajectory()` 和 `wait_until_idle()`。提交返回 True 表示接受规划，到位还要等反馈稳定。失败时查看 `last_error`。
 
-RS 默认 MIT，DM 默认 POS_VEL。DM 使用力矩前馈要显式选择 `--mode mit`。新运动控制器默认使用官方标称模型，只有明确传入 `identified_urdf` 或 `identified_npz` 才会加载外部参数。下文案例 11–13 沿用各自的历史标定规则。
+SDK 的 `RebotArmEndPose` 默认使用标称模型，显式传入 `identified_urdf` 或 `identified_npz` 可加载外部参数。RS 配置默认 MIT，DM 配置默认 POS_VEL。DM 使用外部力矩前馈需要 MIT。14、15 和绘图脚本按本文规则选择模式，不改写硬件配置。
 
 **本次升级只做了离线验证。** 下文涉及硬件的例子可能会连接总线、使能或回零。`simulation.preflight` 接受手动输入的角度，始终离线。案例 11、12 的 `--preflight` 会访问硬件，两者请区分。
 
-[17 绕圈与定尖](../example/17_tcp_point_orbit.py) 和 [18 直线矩形](../example/18_cartesian_square_lin.py) 默认只做离线规划。RS MIT 自动加载 `calibration/rs/interactive.yaml` 选定的辨识和调参文件，与案例 7～12 共用。加 `--policyik-full` 选择完整轨迹。手动换一组参数时同时传 `--identified-urdf` 和 `--mit-profile`。`--sim` 跑 MuJoCo，`--real` 会立即接管并自动运动。先按[试机说明](b601_shapes_zh.md)核对绝对起点、扫掠范围和回零路径。
+[17 绕圈与定尖](../example/17_tcp_point_orbit.py) 和 [18 直线矩形](../example/18_cartesian_square_lin.py) **默认接管真机并自动运动，无二次确认**。先按[试机说明](b601_shapes_zh.md)核对绝对起点、扫掠范围和回零路径。`--check-only` 只做离线规划，`--sim` 运行 MuJoCo。加 `--policyik-full` 选择完整轨迹。
+
+RS MIT 优先读取 `calibration/rs/interactive.yaml` 指定的配套参数。未指定时，RS、DM 自动查找 15 发布或 16 导入的本机模型和调参文件。匹配后用 MIT，否则沿用机型配置。手动换一组参数时同时传 `--identified-urdf` 和 `--mit-profile`，手动指定的文件有误会在连接前停止。
 
 ## RS 和 DM 温度保护
 
@@ -86,8 +92,8 @@ NPZ 必须与配套的 `ReBot_Arm_DM_fixed_gripper.urdf` 同目录。本机文�
 在仓库根目录执行。第一条仅检查随包的静态计划。完整预演还需要本地 [Hopcan 参数辨识仓库](https://github.com/hopcan/Parameter-Identification/tree/b7fda9b10dbfb496b41e1b132d32cc1034b23375) 和 `identification` 依赖。已有对应版本时，直接传入仓库根目录或其 `Dynamic-Parameter-Identification` 子目录。
 
 ```bash
-uv run --frozen --python 3.11 python example/13_dm_gravity_identification.py --dry-run
-uv run --frozen --python 3.11 --extra identification python example/13_dm_gravity_identification.py --all --dry-run --hopcan-dir ~/hopcan-b601
+uv run --frozen --python 3.11 python example/13_gravity_identification.py --arm dm --static --check-only
+uv run --frozen --python 3.11 --extra identification python example/13_gravity_identification.py --arm dm --check-only --hopcan-dir ~/hopcan-b601
 ```
 
 未传 `--hopcan-dir` 时，依次查找环境变量 `HOPCAN`、`~/hopcan-b601` 和与本仓库同级的 `Parameter-Identification`。预演不连接串口。程序核对以下数据。
@@ -107,8 +113,8 @@ uv run --frozen --python 3.11 --extra identification python example/13_dm_gravit
 | `--check-disabled` | 只检查七轴失能状态、反馈 ID、温度和静止情况，不使能、不写零点。 |
 | `--static` 或 `--collect` | 输入 `START` 确认后进行双向静态采集，保存 `calibration/dm/dm_static_robust_wls.npz`。 |
 | `--dynamic` | 用本机静态 NPZ，或用 `--static-params FILE.npz` 指定。输入 `DYNAMIC` 确认后，自动执行训练和验证两段。 |
-| `--all` | 按顺序执行静态和动态，锁定本轮静态结果。可先用 `--all --dry-run` 完整预演。 |
-| `--resume DIR` | 从同机同配置的静态会话续采。先加 `--dry-run` 核对进度。缺项时按原顺序重跑一轮，只补录缺项。继续两阶段流程需保留 `--all`。 |
+| `--all`（默认） | 按顺序执行静态和动态，锁定本轮静态结果。可先用 `--check-only` 完整预演。 |
+| `--resume DIR` | 从同机同配置的静态会话续采。先加 `--check-only` 核对进度。缺项时按原顺序重跑一轮，只补录缺项。继续两阶段流程需保留 `--all`。 |
 
 **动态采集会写入电机 RAM。** 在训练和验证各段使能前，Hopcan 先把动态目录 `config/rebotDM.yaml` 中的 POS_VEL 速度环、位置环增益写到对应电机并回读核对。预演和 `--check-disabled` 都不会写入这些增益。
 
@@ -280,20 +286,21 @@ cd ~/reBotArm_control_py
 
 ## 示例 13 · RS 静力学与动力学两阶段辨识
 
-同一入口 [13_rs_gravity_identification.py](../example/13_rs_gravity_identification.py) 支持以下模式。默认不运动。建议先确认机械臂为零位已校准的原装空夹爪 B601-RS。
+使用 [13_gravity_identification.py](../example/13_gravity_identification.py) 并在配置中选择 RS，或使用固定机型的 [13_rs_gravity_identification.py](../example/13_rs_gravity_identification.py)。**默认按两阶段流程采集真机数据。** 先确认机械臂为零位已校准的原装空夹爪 B601-RS。
 
 | 参数 | 数据和结果 |
 |---|---|
+| `--check-only` | 离线预演所选阶段。默认检查两阶段。原 `--dry-run` 单独使用时保留仅预演静态计划的行为。 |
 | `--static` 或原来的 `--collect` | 只做 100 姿态静力学辨识，输出 `calibration/rs_gravity.urdf` 和 `calibration/rs_gravity.npz` |
 | `--export-urdf [NPZ]` | 离线转换已有静态或融合 NPZ。省略 NPZ 时导出内置 121 姿态重力和偏置 |
 | `--dynamic` | 保留内置 121 姿态重力项和偏置，采集本机动态训练、验证数据并拟合 |
 | `--dynamic --static-params calibration/rs_gravity.npz` | 使用自己已拟合的静力学参数，无需重新采静态姿态 |
-| `--all` | 重新采本机 100 个姿态，再锁定本轮生成的静态参数完成动力学辨识 |
+| `--all`（默认） | 重新采本机 100 个姿态，再锁定本轮生成的静态参数完成动力学辨识 |
 | `--fit-dynamic TRAIN.npz VAL.npz` | 用已采集的 Hopcan RS 实机记录离线拟合，可指定 `--static-params` |
 
 ### 动态阶段准备
 
-静态和动态辨识均使用 [Hopcan 统一仓库 b7fda9b](https://github.com/hopcan/Parameter-Identification/tree/b7fda9b10dbfb496b41e1b132d32cc1034b23375) 的 RS 固定夹爪模型和采集增益。[静态部分](../third_party/hopcan_static/README.md) 随本仓库提供。动态部分从本地的 `~/hopcan-b601` 读取。已有副本时可以跳过克隆，用 `--hopcan-dir` 指定统一仓库根目录或其中的 `Dynamic-Parameter-Identification` 子目录。加载导出的参数无需外部仓库。
+静态和动态辨识均使用 [Hopcan 统一仓库 b7fda9b](https://github.com/hopcan/Parameter-Identification/tree/b7fda9b10dbfb496b41e1b132d32cc1034b23375) 的 RS 固定夹爪模型和采集增益。[静态部分](../third_party/hopcan_static/README.md) 随本仓库提供。动态部分依次查找环境变量 `HOPCAN`、`~/hopcan-b601`、与本仓库同级的 `Parameter-Identification`。已有副本时可以跳过克隆，用 `--hopcan-dir` 指定统一仓库根目录或其中的 `Dynamic-Parameter-Identification` 子目录。加载导出的参数无需外部仓库。
 
 **两阶段采集增益已更新。** J1～J3 的 Kp/Kd 为 120/8，J4 为 100/8，J5 为 50/5，J6 为 20/3，夹爪为 2/1。动态采集器从统一仓库的动力学子目录复制脚本和 `config/rebotRS.yaml` 到临时目录。静态、动态的模型和配置使用同一组 SHA-256，程序还会核对动态脚本和轨迹。采集增益与案例 15 输出的运行增益各自独立。更新 Hopcan 后请重新运行离线预览。
 
@@ -305,10 +312,10 @@ cd ~/reBotArm_control_py
 cd ~/reBotArm_control_py
 uv sync --extra identification --locked
 git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~/hopcan-b601
-.venv/bin/python example/13_rs_gravity_identification.py --dynamic --dry-run
+.venv/bin/python example/13_rs_gravity_identification.py --dynamic --check-only
 ```
 
-`--dry-run` 检查输入、动态轨迹连续性、关节指令范围和起止位置，无法确认实机跟踪偏差和间隙。训练 3082 点，验证 1390 点。默认 `--speed 0.5` 时分别约 123 秒和 56 秒，`--speed 1.0` 时分别约 62 秒和 28 秒，另计回零、冷却和拟合。训练指令的 J3 最高约 172°，须在现场核对完整扫掠空间、线缆和支撑。**原脚本直接使能七轴，绕过本 SDK 的温控和运动保护。底座固定，零位承托和独立防坠就绪，工作区全程净空，人员在急停旁值守。Ctrl+C 可能继续回零。**
+`--check-only` 检查输入、动态轨迹连续性、关节指令范围和起止位置，无法确认实机跟踪偏差和间隙。训练 3082 点，验证 1390 点。默认 `--speed 0.5` 时分别约 123 秒和 56 秒，`--speed 1.0` 时分别约 62 秒和 28 秒，另计回零、冷却和拟合。训练指令的 J3 最高约 172°，须在现场核对完整扫掠空间、线缆和支撑。**原脚本直接使能七轴，绕过本 SDK 的温控和运动保护。底座固定，零位承托和独立防坠就绪，工作区全程净空，人员在急停旁值守。Ctrl+C 可能继续回零。**
 
 **实机命令选一条执行。** 交互模式下 `--all` 的静态阶段输入一次 `START`。动态阶段另行确认，输入一次 `DYNAMIC` 后自动执行训练和验证，段间回零、失能、复查、必要时等待冷却，随后自动重新使能。中断、反馈异常或采集不完整时停止后续步骤。
 
@@ -355,7 +362,7 @@ git clone --branch main https://github.com/hopcan/Parameter-Identification.git ~
 
 ```bash
 cd ~/reBotArm_control_py
-.venv/bin/python example/13_rs_gravity_identification.py --dry-run
+.venv/bin/python example/13_rs_gravity_identification.py --static --check-only
 ```
 
 **实机采集会自动运动**。采集器通过 MotorBridge 直接使能六关节和夹爪，夹爪指令为零。转场和回零插值峰速 0.40 rad/s，最后接近目标最高 0.30 rad/s。插值结束后，[Hopcan 驱动](../third_party/hopcan_static/src/rebotArm_handle.py) 在失能前还会发送约 3 秒收尾指令，RS 的 J3、J4 位置目标分别为 +0.30、+0.10 rad。该段沿用原逻辑。采集器不经过案例 11、12 的 SDK 温控和运动保护。需现场复核本机的安装方向、零位、双向预偏移、连杆与夹爪全程间隙、线缆和回程空间。固定底座，准备零位承托和独立防坠，清空工作区，保持急停有人值守。停止其他控制程序。Ctrl+C 时原脚本可能继续回零，不能用它代替硬件急停。
@@ -368,7 +375,7 @@ cd ~/reBotArm_control_py
 - 若有漏点，保存已核验的数据并暂停。使用 `--resume` 时会按原顺序重新走完整的 100 点路线，仅补齐缺少的有效记录。
 - 每批启动前检查七轴失能、无故障且静止（各轴波动小于 0.25°），用实测六轴姿态检查进场路径的模型碰撞。现场仍需确认起始姿态和返回空间。已承托并失能、停止其他控制程序后，可单独使用 `--check-disabled --channel can0` 查看各轴有符号角度。该检查临时开关 CAN 主动上报，不使能、不运动、不改零点。启动前若温度达到 60°C，保持失能，每 10 秒复查，降至 60°C 以下且所有检查通过后自动继续。等待超过 10 分钟、反馈异常或手动中断时停止本轮。启动温度检查不提供运行中的温度保护。
 - 检查不再用统一的 ±5° 判断是否接近零位。J7 是夹爪电机，采集器仍会给它发零位指令。原装夹爪应空载、接近闭合。静止和失能检查通过不能证明机械零位正确。
-- 日志位于 `logs/rs_gravity_identification/<会话目录>/`。`missing.txt` 列出缺少的目标。同机、同配置续采时使用相同参数和本次 `--resume` 目录。追加 `--dry-run` 可核对进度。若数据完整而批后静止复查未通过，程序会停止，已核验的采样单独记入 `samples_only.json`。详见[静态批次恢复](b601_calibration_zh.md#静态批次显示-finish下一步却找不到-urdf)。
+- 日志位于 `logs/rs_gravity_identification/<会话目录>/`。`missing.txt` 列出缺少的目标。同机、同配置续采时使用相同参数和本次 `--resume` 目录。追加 `--check-only` 可核对进度。若数据完整而批后静止复查未通过，程序会停止，已核验的采样单独记入 `samples_only.json`。详见[静态批次恢复](b601_calibration_zh.md#静态批次显示-finish下一步却找不到-urdf)。
 - 收齐 100 对共 200 条反馈后，使用 Hopcan `robust_wls` 拟合带偏置的静态重力项，默认导出 `calibration/rs_gravity.urdf` 和 `calibration/rs_gravity.npz`。已存在时用 `--output calibration/rs_gravity_v2.npz` 另存。会话目录的 `fit_*/comparison.csv` 对比内置版和本机版在本次训练集上的力矩 RMSE，不能据此推断悬停或动态跟踪效果。
 - 已有同一台 RS 的 Hopcan 双向实机 CSV 时，可单独离线拟合。该入口按所给数据的实际姿态数计算，方向须依次为 −1、+1，双向角差小于 0.06 rad，回归矩阵须满秩。案例 11、12 的控制日志不能用于此处。
 
